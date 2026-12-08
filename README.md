@@ -7,7 +7,7 @@
 <h1 align="center">SourcVPN — کلاینت امن و پرسرعت Xray برای اندروید و ویندوز</h1>
 
 <p align="center">
-  <strong>نسخه فعلی: v3.1.1</strong> &nbsp;|&nbsp;
+  <strong>نسخه فعلی: v3.2.0</strong> &nbsp;|&nbsp;
   <strong>اندروید ۱۰ تا ۱۶</strong> &nbsp;|&nbsp;
   <strong>ویندوز ۱۰ و ۱۱ (۶۴ و ۳۲ بیتی)</strong> &nbsp;|&nbsp;
   <strong>هسته Xray-core v26</strong>
@@ -19,7 +19,7 @@
 
 ---
 
-## دانلود مستقیم نسخه v3.1.1
+## دانلود مستقیم نسخه v3.2.0
 
 ### 📱 نسخه اندروید (Android 10 تا 16)
 
@@ -27,9 +27,9 @@
 
 | فایل دانلود | مناسب برای | توضیح |
 | :--- | :--- | :--- |
-| [**`SourcVPN-v3.1.0-arm64-v8a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-v3.1.0-arm64-v8a.apk) | **اکثر گوشی‌های جدید (۶۴ بیتی) — پیشنهادی** | سبک‌تر، سریع‌تر و سازگار با اندروید ۱۰ تا ۱۶ (از جمله تراز 16KB) |
-| [**`SourcVPN-v3.1.0-armeabi-v7a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-v3.1.0-armeabi-v7a.apk) | گوشی‌های قدیمی‌تر (۳۲ بیتی) | مخصوص دستگاه‌های با پردازنده ۳۲ بیتی |
-| [**`SourcVPN-v3.1.0-universal.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-v3.1.0-universal.apk) | **همه گوشی‌ها و شبیه‌سازها (جامع)** | شامل تمام معماری‌ها؛ در صورت نصب نشدن نسخه‌های بالا از این فایل استفاده کنید |
+| [**`SourcVPN-v3.2.0-arm64-v8a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-v3.2.0-arm64-v8a.apk) | **اکثر گوشی‌های جدید (۶۴ بیتی) — پیشنهادی** | سبک‌تر، سریع‌تر و سازگار با اندروید ۱۰ تا ۱۶ (از جمله تراز 16KB) |
+| [**`SourcVPN-v3.2.0-armeabi-v7a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-v3.2.0-armeabi-v7a.apk) | گوشی‌های قدیمی‌تر (۳۲ بیتی) | مخصوص دستگاه‌های با پردازنده ۳۲ بیتی |
+| [**`SourcVPN-v3.2.0-universal.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-v3.2.0-universal.apk) | **همه گوشی‌ها و شبیه‌سازها (جامع)** | شامل تمام معماری‌ها؛ در صورت نصب نشدن نسخه‌های بالا از این فایل استفاده کنید |
 
 ---
 
@@ -39,20 +39,81 @@
 
 | فایل دانلود | نوع نسخه و معماری | توضیح |
 | :--- | :--- | :--- |
-| [**`SourcVPN-Windows-v3.1.1-Setup-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-Windows-v3.1.1-Setup-x64.exe) | **نصبی — ۶۴ بیتی (پیشنهادی)** | نصب کامل با میان‌بر دسکتاپ، منوی استارت و امکان اجرای خودکار با ویندوز |
-| [**`SourcVPN-Windows-v3.1.1-Portable-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-Windows-v3.1.1-Portable-x64.exe) | **پرتابل — ۶۴ بیتی (بدون نصب)** | تک‌فایل آماده اجرا روی ویندوز ۶۴ بیتی بدون نیاز به نصب |
-| [**`SourcVPN-Windows-v3.1.1-Setup-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-Windows-v3.1.1-Setup-x86.exe) | **نصبی — ۳۲ بیتی (`x86`)** | مخصوص سیستم‌ها و لپ‌تاپ‌های قدیمی‌تر با ویندوز ۳۲ بیتی |
-| [**`SourcVPN-Windows-v3.1.1-Portable-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.1.1/SourcVPN-Windows-v3.1.1-Portable-x86.exe) | **پرتابل — ۳۲ بیتی (`x86`)** | تک‌فایل بدون نصب مخصوص ویندوز ۳۲ بیتی |
+| [**`SourcVPN-Windows-v3.2.0-Setup-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-Windows-v3.2.0-Setup-x64.exe) | **نصبی — ۶۴ بیتی (پیشنهادی)** | نصب کامل با میان‌بر دسکتاپ، منوی استارت و امکان اجرای خودکار با ویندوز |
+| [**`SourcVPN-Windows-v3.2.0-Portable-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-Windows-v3.2.0-Portable-x64.exe) | **پرتابل — ۶۴ بیتی (بدون نصب)** | تک‌فایل آماده اجرا روی ویندوز ۶۴ بیتی بدون نیاز به نصب |
+| [**`SourcVPN-Windows-v3.2.0-Setup-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-Windows-v3.2.0-Setup-x86.exe) | **نصبی — ۳۲ بیتی (`x86`)** | مخصوص سیستم‌ها و لپ‌تاپ‌های قدیمی‌تر با ویندوز ۳۲ بیتی |
+| [**`SourcVPN-Windows-v3.2.0-Portable-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.2.0/SourcVPN-Windows-v3.2.0-Portable-x86.exe) | **پرتابل — ۳۲ بیتی (`x86`)** | تک‌فایل بدون نصب مخصوص ویندوز ۳۲ بیتی |
+
+---
+
+## 🖼️ تصاویر محیط برنامه (پیش‌نمایش امکانات)
+
+### 💻 محیط نسخه ویندوز (System Proxy + Native TUN)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/windows-home.jpg" alt="صفحه خانه SourcVPN ویندوز در حالت TUN" width="100%" />
+      <br />
+      <sub><strong>صفحه خانه و اتصال پایدار TUN</strong> — نمایش سرعت زنده، موقعیت خروجی، حجم و تاریخ انقضای شمسی</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/windows-tools.jpg" alt="تست سرعت، عیب‌یابی و لاگ هسته در ویندوز" width="100%" />
+      <br />
+      <sub><strong>تست سرعت، عیب‌یابی و گزارش هسته</strong> — سنجش پینگ، سرعت واقعی و بررسی خطاهای اتصال</sub>
+    </td>
+  </tr>
+</table>
+
+### 📱 محیط نسخه اندروید (اندروید ۱۰ تا ۱۶)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/android-home-connected.jpg" alt="صفحه خانه متصل اندروید" width="230" />
+      <br />
+      <sub><strong>صفحه خانه (متصل)</strong> — تایید عبور ترافیک، سرعت لحظه‌ای و موقعیت خروجی</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/android-subscriptions.jpg" alt="مدیریت اشتراک‌ها و سرورها" width="230" />
+      <br />
+      <sub><strong>اشتراک‌ها و سرورها</strong> — آپدیت تک‌کلیکی، تست پینگ همه سرورها و حجم باقی‌مانده</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/android-settings.jpg" alt="تنظیمات مسیریابی و VPN" width="230" />
+      <br />
+      <sub><strong>تنظیمات پیشرفته</strong> — تفکیک برنامه‌ها (Per-App)، عبور مستقیم بانک‌ها و دکمه نوار وضعیت</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/android-diagnostics.jpg" alt="عیب‌یابی چهار مرحله‌ای چرا وصل نمی‌شم" width="230" />
+      <br />
+      <sub><strong>چرا وصل نمی‌شم؟ (عیب‌یابی)</strong> — بررسی ۴ مرحله‌ای اینترنت، اشتراک، سرور و عبور ترافیک</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/android-speedtest.jpg" alt="تست سرعت داخلی اندروید" width="230" />
+      <br />
+      <sub><strong>تست سرعت داخلی</strong> — اندازه‌گیری دانلود، آپلود، پینگ و جیتر از مسیر VPN</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/android-statusbar.jpg" alt="دکمه نوار وضعیت و نوتیفیکیشن سرعت زنده" width="230" />
+      <br />
+      <sub><strong>کنترل از نوار وضعیت</strong> — کاشی Quick Settings و نوتیفیکیشن سرعت لحظه‌ای</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## ✨ امکانات کلیدی
 
+- **پایداری بالا در استفاده‌های طولانی‌مدت (اندروید و ویندوز):** تنظیم حرفه‌ای `TCP KeepAlive`، افزایش تایم‌اوت نشست‌های طولانی، بازیابی خودکار هنگام جابه‌جایی بین `Wi-Fi` و اینترنت موبایل (`4G/5G`) در اندروید و اتصال مجدد خودکار پس از بیدار شدن ویندوز از حالت `Sleep / Hibernate`.
+- **حالت دوگانه اتصال در ویندوز (System Proxy + Native TUN):**
+  - **پروکسی سیستم (System Proxy):** سریع و بدون نیاز به دسترسی ادمین؛ مناسب مرورگرها (کروم، اج، فایرفاکس) و تلگرام (سازگار با همه ویرایش‌های ویندوز از جمله Home، Pro، Enterprise، LTSC و Server).
+  - **حالت TUN پیشرفته (Wintun):** عبور ترافیک کل سیستم، بازی‌ها، دیسکورد و برنامه‌های دسکتاپ با هدایت خودکار DNS به تونل، پاک‌سازی خودکار پروسه‌های قدیمی و بازیابی خودکار در صورت قطع ناگهانی.
 - **پشتیبانی کامل از پروتکل‌های مدرن هسته Xray-core:** شامل `VLESS`، `VMess`، `Trojan`، `Shadowsocks / SS-2022`، `Hysteria2 (با Salamander)`، `WireGuard (لینک و فایل conf.)`، `SOCKS5`، `HTTP/HTTPS` و کانفیگ خام `Xray JSON`.
 - **طراحی مدرن و کاملاً ریسپانسیو در ویندوز:** پنجره بدون حاشیه شیشه‌ای (Frameless Glass)، آیکون‌های برداری یکدست، دکمه سریع تغییر تم تاریک/روشن، و چیدمان هوشمند در ۳ اندازه (مانیتور بزرگ، لپ‌تاپ و حالت پنجره کوچک کنار صفحه).
-- **حالت دوگانه اتصال در ویندوز (System Proxy + TUN):**
-  - **پروکسی سیستم (System Proxy):** سریع و بدون نیاز به دسترسی ادمین؛ مناسب مرورگرها (کروم، اج، فایرفاکس) و تلگرام (سازگار با همه ویرایش‌های ویندوز از جمله Home، Pro، Enterprise، LTSC و Server).
-  - **حالت TUN (Wintun):** عبور ترافیک کل سیستم، بازی‌ها، دیسکورد و برنامه‌های دسکتاپ.
 - **کنترل سریع از نوار وضعیت:**
   - در اندروید: کاشی رسمی **Quick Settings Tile** در نوار بالای گوشی + دکمه‌های «قطع اتصال» و «اتصال مجدد» در نوتیفیکیشن.
   - در ویندوز: آیکون اختصاصی کنار ساعت (**System Tray**) با امکان قطع و وصل و تغییر حالت اتصال.
@@ -77,14 +138,15 @@
 ## 📖 راهنمای نصب و استفاده سریع
 
 ### راهنمای اندروید
-1. فایل **`SourcVPN-v3.1.0-arm64-v8a.apk`** (یا در صورت نیاز `universal`) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و نصب کنید.
+1. فایل **`SourcVPN-v3.2.0-arm64-v8a.apk`** (یا در صورت نیاز `universal`) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و نصب کنید.
 2. لینک اشتراک یا کانفیگ خود را کپی کنید، برنامه را باز کرده و دکمه **«افزودن از کلیپ‌بورد»** (یا **اسکن QR**) را بزنید.
 3. دکمه بزرگ **اتصال** را لمس کنید و در اولین اتصال دسترسی `VPN` اندروید را تایید نمایید.
-4. برای افزودن دکمه سریع در نوار بالای گوشی، به **تنظیمات ← افزودن دکمه به نوار وضعیت گوشی** بروید.
-5. اگر روی اینترنت موبایل با افت سرعت مواجه شدید، در **تنظیمات ← آموزش تنظیم APN موبایل** مطمئن شوید `APN protocol` و `APN roaming protocol` روی **`IPv4/IPv6`** تنظیم شده‌اند.
+4. برای جلوگیری از قطع شدن اتصال توسط مدیریت باتری گوشی (به‌ویژه شیائومی و سامسونگ)، وارد **تنظیمات ← بهینه‌سازی باتری و پایداری پس‌زمینه** شوید و برنامه را بدون محدودیت تنظیم کنید.
+5. برای افزودن دکمه سریع در نوار بالای گوشی، به **تنظیمات ← افزودن دکمه به نوار وضعیت گوشی** بروید.
+6. اگر روی اینترنت موبایل با افت سرعت مواجه شدید، در **تنظیمات ← آموزش تنظیم APN موبایل** مطمئن شوید `APN protocol` و `APN roaming protocol` روی **`IPv4/IPv6`** تنظیم شده‌اند.
 
 ### راهنمای ویندوز
-1. یکی از فایل‌های **`Setup-x64.exe`** (نصبی ۶۴ بیتی) یا **`Portable-x64.exe`** (پرتابل ۶۴ بیتی) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و اجرا کنید *(برای سیستم‌های ۳۲ بیتی از نسخه‌های `x86` استفاده کنید)*.
+1. یکی از فایل‌های **`SourcVPN-Windows-v3.2.0-Setup-x64.exe`** (نصبی ۶۴ بیتی) یا **`SourcVPN-Windows-v3.2.0-Portable-x64.exe`** (پرتابل ۶۴ بیتی) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و اجرا کنید *(برای سیستم‌های ۳۲ بیتی از نسخه‌های `x86` استفاده کنید)*.
    - *نکته:* اگر پیام محافظت **Windows SmartScreen** نمایش داده شد، روی **More info** (اطلاعات بیشتر) و سپس **Run anyway** کلیک کنید.
 2. لینک اشتراک یا کانفیگ خود را کپی کرده و روی **«افزودن از کلیپ‌بورد»** کلیک کنید.
 3. برای وب‌گردی و تلگرام حالت **پروکسی سیستم (System Proxy)** به‌صورت پیش‌فرض فعال و آماده است.
@@ -93,6 +155,12 @@
 ---
 
 ## 🗒️ تاریخچه نسخه‌ها (Changelog)
+
+### نسخه `v3.2.0`
+- **بهینه‌سازی عمیق پایداری در استفاده‌های طولانی (اندروید و ویندوز):** فعال‌سازی `TCP KeepAlive` و `tcpNoDelay` در هسته Xray، افزایش تایم‌اوت نشست‌های طولانی (`connIdle: 300s`) و حذف لاگ‌های اضافی برای جلوگیری از مصرف بی‌رویه حافظه و قطعی‌های بی‌دلیل.
+- **بهبود اساسی حالت TUN در ویندوز:** فعال‌سازی هدایت خودکار DNS به تونل (`autoSystemDnsToGateway`) برای جلوگیری از نشت DNS، پاک‌سازی خودکار پروسه‌های قدیمی قبل از ساخت کارت شبکه Wintun، بررسی سلامت `xray.exe` و `wintun.dll`، بازیابی خودکار اتصال پس از بیدار شدن از `Sleep / Hibernate` و تلاش مجدد خودکار در صورت توقف ناگهانی هسته.
+- **پایداری اتصال اندروید در پس‌زمینه:** حفظ سرویس VPN پس از بستن برنامه از لیست اخیر (`stopWithTask="false"` و `START_REDELIVER_INTENT`)، رصد هوشمند جابه‌جایی `Wi-Fi ↔ 4G/5G` و بازگشت اینترنت بدون ایجاد حلقه اتصال، و نگهبان خودکار برای بازیابی تونل `hev-socks5-tunnel`.
+- **رفع باگ‌های ظاهری و نمایشی:** حذف اسپم لاگ `127.0.0.1:10810` در ویندوز، اصلاح ترجمه شهرهایی مثل `Falkenstein/Vogtl.` به «فالکنشتاین»، جایگزینی نشانگر خوانای کد کشور در ویندوز، حذف حاشیه سفید ناخواسته روی منوی انتخاب‌شده، و اصلاح شکستگی متن دکمه‌ها در اندروید.
 
 ### نسخه `v3.1.1`
 - بازطراحی کامل ظاهر نسخه ویندوز: نوار عنوان شیشه‌ای بدون حاشیه (Frameless)، آیکون‌های برداری یکدست، هاله نئون متحرک، دکمه تغییر سریع تم و چیدمان کاملاً ریسپانسیو برای تمام اندازه‌های صفحه (از پنجره کوچک ۴۰۰px تا مانیتورهای بزرگ).

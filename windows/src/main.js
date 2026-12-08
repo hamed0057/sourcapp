@@ -10,7 +10,8 @@ const {
   clipboard,
   nativeImage,
   shell,
-  screen
+  screen,
+  powerMonitor
 } = require('electron');
 
 const { AppStore } = require('./core/store');
@@ -192,6 +193,14 @@ function createWindow() {
     if (xrayManager) xrayManager.setWindowVisible(true);
   });
 
+  mainWindow.on('minimize', () => {
+    if (xrayManager) xrayManager.setWindowVisible(false);
+  });
+
+  mainWindow.on('restore', () => {
+    if (xrayManager) xrayManager.setWindowVisible(true);
+  });
+
   mainWindow.on('hide', () => {
     if (xrayManager) xrayManager.setWindowVisible(false);
   });
@@ -231,6 +240,12 @@ app.whenReady().then(async () => {
   const userDataDir = app.getPath('userData');
   store = new AppStore(userDataDir);
   xrayManager = new XrayManager(getBinDir(), userDataDir, store, getAssetDir());
+  await xrayManager.cleanupOrphanXray();
+
+  // Recover active VPN connection automatically when laptop wakes from Sleep/Hibernate
+  powerMonitor.on('resume', () => {
+    if (xrayManager) xrayManager.handleSystemResume();
+  });
 
   xrayManager.on('status', (st) => {
     sendToRenderer('vpn-status', st);

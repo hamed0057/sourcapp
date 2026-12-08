@@ -126,8 +126,15 @@ function buildStreamSettings(server, useFragment) {
     stream.kcpSettings = ks;
   }
 
-  if (useFragment) {
-    stream.sockopt = { dialerProxy: 'fragment', tcpKeepAliveIdle: 100 };
+  const isTcpTransport = !['kcp', 'mkcp', 'hysteria', 'udp'].includes(net);
+  if (isTcpTransport || useFragment) {
+    stream.sockopt = {};
+    if (useFragment) stream.sockopt.dialerProxy = 'fragment';
+    if (isTcpTransport) {
+      stream.sockopt.tcpKeepAliveIdle = 45;
+      stream.sockopt.tcpKeepAliveInterval = 30;
+      stream.sockopt.tcpNoDelay = true;
+    }
   }
   return stream;
 }
@@ -200,6 +207,9 @@ function buildProxyOutbound(server, settings, useFragment) {
     try {
       const custom = JSON.parse(server.rawOutboundJson);
       custom.tag = 'proxy';
+      if (custom.streamSettings && custom.streamSettings.tlsSettings) {
+        delete custom.streamSettings.tlsSettings.allowInsecure;
+      }
       return custom;
     } catch {
       // fall through
@@ -343,7 +353,8 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
         gateway: ['172.19.0.1/30'],
         dns: [primaryDns, secondaryDns],
         autoOutboundsInterface: 'auto',
-        autoSystemRoutingTable: ['0.0.0.0/0']
+        autoSystemRoutingTable: ['0.0.0.0/0'],
+        autoSystemDnsToGateway: true
       },
       sniffing: {
         enabled: true,
@@ -426,10 +437,10 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
   rules.push({ type: 'field', port: '0-65535', outboundTag: 'proxy' });
 
   const root = {
-    log: { loglevel: 'warning' },
+    log: { loglevel: 'warning', access: 'none' },
     policy: {
       levels: {
-        8: { connIdle: 180, downlinkOnly: 1, handshake: 4, uplinkOnly: 1 }
+        8: { connIdle: 300, downlinkOnly: 2, handshake: 8, uplinkOnly: 2 }
       },
       system: {
         statsOutboundUplink: true,

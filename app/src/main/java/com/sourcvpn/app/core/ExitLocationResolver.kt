@@ -204,7 +204,11 @@ object ExitLocationResolver {
     fun translateCityToFa(cityRaw: String): String {
         val clean = cityRaw.trim()
         if (clean.isEmpty()) return ""
-        return cityPersianMap[clean.lowercase()] ?: clean
+        val lower = clean.lowercase()
+        cityPersianMap[lower]?.let { return it }
+        val base = lower.substringBefore('/').substringBefore(',').trim().trimEnd('.')
+        cityPersianMap[base]?.let { return it }
+        return clean
     }
 
     fun buildLocationInfo(countryCode: String, cityRaw: String): ExitLocationInfo {

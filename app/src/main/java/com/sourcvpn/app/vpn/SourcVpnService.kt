@@ -45,6 +45,7 @@ import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
 import libv2ray.Libv2ray
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -164,7 +165,7 @@ class SourcVpnService : VpnService() {
                         settings = state.settings
                     )
                 }
-                return START_NOT_STICKY
+                return START_REDELIVER_INTENT
             }
 
             else -> return START_NOT_STICKY
@@ -273,12 +274,8 @@ class SourcVpnService : VpnService() {
                     body = "تایید عبور ترافیک از سرور انتخاب‌شده..."
                 )
 
-                // Battery optimization: only register network watcher when Static IP auto-reconnect is active
-                if (staticIpLocked && settings.staticIpAutoReconnect) {
-                    registerNetworkWatcher(generation)
-                } else {
-                    unregisterNetworkWatcher()
-                }
+                // Always monitor physical network handoffs (Wi-Fi <-> 4G/5G) so long sessions auto-recover seamlessly
+                registerNetworkWatcher(generation)
 
                 if (isScreenInteractive.get()) {
                     startStatsPolling()
@@ -372,9 +369,9 @@ class SourcVpnService : VpnService() {
 
             misc:
               task-stack-size: 65536
-              connect-timeout: 10000
-              tcp-read-write-timeout: 180000
-              udp-read-write-timeout: 45000
+              connect-timeout: 12000
+              tcp-read-write-timeout: 300000
+              udp-read-write-timeout: 60000
               log-file: null
               log-level: error
         """.trimIndent()
@@ -503,9 +500,11 @@ class SourcVpnService : VpnService() {
     }
 
     /**
-     * Static IP Guardian:
-     * When the active subscription has Static IP enabled, network drops automatically reconnect
-     * ONLY to the exact same pinned server (keeping Country + City stable).
+     * Resilient Network Handoff & Long-Session Guardian:
+     * Watches physical network availability (Wi-Fi <-> 4G/5G handoffs or temporary mobile dropouts).
+     * Safely ignores initial dual-network registration bursts (Wi-Fi + Cellular both up) so it never
+     * causes spurious reconnect loops, while cleanly re-anchoring Xray when Wi-Fi drops to Cellular,
+     * Cellular upgrades to Wi-Fi, or total connectivity returns after an outage.
      */
     private fun registerNetworkWatcher(expectedGeneration: Long) {
         unregisterNetworkWatcher()
@@ -515,42 +514,84 @@ class SourcVpnService : VpnService() {
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
 
+        val registeredAtMs = System.currentTimeMillis()
+        val availablePhysicalNets = ConcurrentHashMap<Long, Boolean>()
+
+        fun scheduleReanchor(reason: String) {
+            val targetServer = currentServer ?: return
+            reconnectJob?.cancel()
+            val newGen = sessionGeneration.incrementAndGet()
+            reconnectJob = serviceScope.launch {
+                delay(1500)
+                if (isStopping.get() || newGen != sessionGeneration.get()) return@launch
+                VpnStateHolder.appendLog("$reason — re-anchoring session to: ${targetServer.name}")
+                startVpnSession(
+                    generation = newGen,
+                    server = targetServer,
+                    subscriptionId = currentSubscriptionId,
+                    staticIpLocked = currentStaticIpLocked,
+                    settings = currentSettings
+                )
+            }
+        }
+
         val cb = object : ConnectivityManager.NetworkCallback() {
-            private var hadLoss = false
+            @Volatile
+            private var hadTotalLoss = false
 
             override fun onLost(network: Network) {
                 if (isStopping.get() || expectedGeneration != sessionGeneration.get()) return
-                hadLoss = true
-                if (currentStaticIpLocked && currentSettings.staticIpAutoReconnect) {
-                    VpnStateHolder.appendLog("Network lost on Static IP subscription — holding pinned server.")
-                    VpnStateHolder.updateStatus {
-                        it.copy(
-                            state = VpnConnectionState.RECONNECTING_STATIC_IP,
-                            statusDetailFa = "قطع اینترنت؛ در انتظار اتصال مجدد به همان موقعیت ثابت..."
-                        )
+                val wasWifi = availablePhysicalNets.remove(network.networkHandle) ?: return
+                try {
+                    setUnderlyingNetworks(null)
+                } catch (_: Throwable) {
+                }
+
+                if (availablePhysicalNets.isEmpty()) {
+                    hadTotalLoss = true
+                    VpnStateHolder.appendLog("All underlying physical networks lost — awaiting network recovery.")
+                    if (currentStaticIpLocked) {
+                        VpnStateHolder.updateStatus {
+                            it.copy(
+                                state = VpnConnectionState.RECONNECTING_STATIC_IP,
+                                statusDetailFa = "قطع اینترنت؛ در انتظار اتصال مجدد به همان موقعیت ثابت..."
+                            )
+                        }
+                    } else {
+                        VpnStateHolder.updateStatus {
+                            it.copy(
+                                statusDetailFa = "قطع موقت اینترنت؛ در انتظار بازگشت شبکه..."
+                            )
+                        }
                     }
+                } else if (wasWifi && (System.currentTimeMillis() - registeredAtMs) >= 3000L) {
+                    // Wi-Fi dropped while mobile data is already up: old Wi-Fi sockets are dead, re-anchor cleanly
+                    scheduleReanchor("Wi-Fi lost, handing off to mobile data")
                 }
             }
 
             override fun onAvailable(network: Network) {
-                if (isStopping.get() || !hadLoss || expectedGeneration != sessionGeneration.get()) return
-                hadLoss = false
-                val pinnedServer = currentServer ?: return
-                if (currentStaticIpLocked && currentSettings.staticIpAutoReconnect) {
-                    reconnectJob?.cancel()
-                    val newGen = sessionGeneration.incrementAndGet()
-                    reconnectJob = serviceScope.launch {
-                        delay(1500)
-                        if (isStopping.get() || newGen != sessionGeneration.get()) return@launch
-                        VpnStateHolder.appendLog("Network restored — reconnecting to pinned server: ${pinnedServer.name}")
-                        startVpnSession(
-                            generation = newGen,
-                            server = pinnedServer,
-                            subscriptionId = currentSubscriptionId,
-                            staticIpLocked = true,
-                            settings = currentSettings
-                        )
-                    }
+                if (isStopping.get() || expectedGeneration != sessionGeneration.get()) return
+                val caps = try {
+                    cm.getNetworkCapabilities(network)
+                } catch (_: Throwable) {
+                    null
+                }
+                val isWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                val hadWifiBefore = availablePhysicalNets.values.any { it }
+                availablePhysicalNets[network.networkHandle] = isWifi
+
+                try {
+                    setUnderlyingNetworks(null)
+                } catch (_: Throwable) {
+                }
+
+                val settled = (System.currentTimeMillis() - registeredAtMs) >= 3000L
+                if (hadTotalLoss) {
+                    hadTotalLoss = false
+                    scheduleReanchor("Physical network restored")
+                } else if (settled && isWifi && !hadWifiBefore) {
+                    scheduleReanchor("Switched from mobile data to Wi-Fi")
                 }
             }
         }
@@ -579,19 +620,42 @@ class SourcVpnService : VpnService() {
      */
     private fun startStatsPolling() {
         statsJob?.cancel()
+        val expectedGen = sessionGeneration.get()
         statsJob = serviceScope.launch {
-            while (isActive && !isStopping.get() && isScreenInteractive.get()) {
+            var tickCount = 0
+            while (isActive && !isStopping.get() && isScreenInteractive.get() && expectedGen == sessionGeneration.get()) {
                 delay(2000)
-                if (!isScreenInteractive.get() || isStopping.get()) break
+                if (!isScreenInteractive.get() || isStopping.get() || expectedGen != sessionGeneration.get()) break
+                tickCount++
                 try {
+                    // Self-healing watchdog: if native tunnel unexpectedly exited mid-session, auto-recover once
+                    if (tickCount % 15 == 0 && !TProxyService.TProxyIsRunning() && coreController != null) {
+                        val srv = currentServer
+                        if (srv != null && !isStopping.get() && expectedGen == sessionGeneration.get()) {
+                            VpnStateHolder.appendLog("Watchdog detected inactive tunnel — auto-recovering...")
+                            val recoveryGen = sessionGeneration.incrementAndGet()
+                            serviceScope.launch {
+                                startVpnSession(
+                                    generation = recoveryGen,
+                                    server = srv,
+                                    subscriptionId = currentSubscriptionId,
+                                    staticIpLocked = currentStaticIpLocked,
+                                    settings = currentSettings
+                                )
+                            }
+                            break
+                        }
+                    }
                     val stats = TProxyService.TProxyGetStats()
                     if (stats != null && stats.size >= 4) {
                         val now = System.currentTimeMillis()
-                        val elapsedSec = ((now - lastStatsTimestampMs) / 1000.0).coerceAtLeast(0.5)
+                        val deltaMs = now - lastStatsTimestampMs
+                        val isStaleDelta = deltaMs > 15_000L
+                        val elapsedSec = (deltaMs / 1000.0).coerceAtLeast(0.5)
                         val txBytes = stats[1].coerceAtLeast(0L)
                         val rxBytes = stats[3].coerceAtLeast(0L)
-                        val upSpeed = ((txBytes - lastTxBytes).coerceAtLeast(0L) / elapsedSec).toLong()
-                        val downSpeed = ((rxBytes - lastRxBytes).coerceAtLeast(0L) / elapsedSec).toLong()
+                        val upSpeed = if (isStaleDelta) 0L else ((txBytes - lastTxBytes).coerceAtLeast(0L) / elapsedSec).toLong()
+                        val downSpeed = if (isStaleDelta) 0L else ((rxBytes - lastRxBytes).coerceAtLeast(0L) / elapsedSec).toLong()
                         lastTxBytes = txBytes
                         lastRxBytes = rxBytes
                         lastStatsTimestampMs = now
@@ -692,6 +756,11 @@ class SourcVpnService : VpnService() {
             unregisterReceiver(screenStateReceiver)
         } catch (_: Exception) {
         }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep VPN tunnel alive seamlessly even when user swipes the app from Recents
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onRevoke() {

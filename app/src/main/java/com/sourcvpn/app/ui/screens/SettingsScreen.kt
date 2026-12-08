@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -218,6 +219,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -225,13 +227,22 @@ fun SettingsScreen(
                     Text(
                         text = "بازه به‌روزرسانی:",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     listOf(6, 12, 24).forEach { hours ->
                         FilterChip(
                             selected = settings.autoUpdateIntervalHours == hours,
                             onClick = { onUpdateSettings { it.copy(autoUpdateIntervalHours = hours) } },
-                            label = { Text("${JalaliCalendar.toPersianDigits(hours)} ساعت", style = MaterialTheme.typography.labelSmall) }
+                            label = {
+                                Text(
+                                    text = "${JalaliCalendar.toPersianDigits(hours)} ساعت",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }

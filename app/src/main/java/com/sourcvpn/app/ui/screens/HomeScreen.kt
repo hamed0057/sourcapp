@@ -918,21 +918,33 @@ private fun EmptyOnboardingCard(
                 Button(
                     onClick = onImportClipboard,
                     enabled = !isImporting,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1.28f),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
                 ) {
-                    Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("افزودن از کلیپ‌بورد", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "افزودن از کلیپ‌بورد",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
                 OutlinedButton(
                     onClick = onScanQr,
                     enabled = !isImporting,
-                    modifier = Modifier.weight(0.85f)
+                    modifier = Modifier.weight(0.78f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("اسکن QR", style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = "اسکن QR",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }

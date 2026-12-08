@@ -95,7 +95,7 @@ function proxyHttpsGet(urlStr, proxyPort, timeoutMs = 6000) {
           method: 'GET',
           headers: {
             Host: u.host,
-            'User-Agent': 'SourcVPN/3.1',
+            'User-Agent': 'SourcVPN/3.2',
             Connection: 'close'
           },
           timeout: timeoutMs
@@ -134,7 +134,7 @@ async function resolveExitLocation(viaProxy = true, proxyPort = LOCAL_HTTP_PORT)
       const resp = viaProxy
         ? await proxyHttpsGet(ep.url, proxyPort, 6000)
         : await new Promise((resolve, reject) => {
-            const req = https.get(ep.url, { timeout: 6000, headers: { 'User-Agent': 'SourcVPN/3.1' } }, (r) => {
+            const req = https.get(ep.url, { timeout: 6000, headers: { 'User-Agent': 'SourcVPN/3.2' } }, (r) => {
               const chunks = [];
               r.on('data', (c) => chunks.push(c));
               r.on('end', () => resolve({ statusCode: r.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
@@ -148,9 +148,11 @@ async function resolveExitLocation(viaProxy = true, proxyPort = LOCAL_HTTP_PORT)
         if (info && info.cc) {
           const c = countryByCode(info.cc);
           const cityRaw = String(info.city || '').trim();
-          const cityFa = CITY_FA_MAP[cityRaw.toLowerCase()] || cityRaw;
-          const displayFa = cityFa ? `${c.flag} ${c.nameFa} · ${cityFa}` : `${c.flag} ${c.nameFa}`;
-          const locationKey = cityRaw ? `${c.code}|${cityRaw.toLowerCase()}` : c.code;
+          const cityLower = cityRaw.toLowerCase();
+          const cityBase = cityLower.split('/')[0].split(',')[0].trim().replace(/\.+$/, '');
+          const cityFa = CITY_FA_MAP[cityLower] || CITY_FA_MAP[cityBase] || cityRaw;
+          const displayFa = cityFa ? `${c.nameFa} · ${cityFa}` : c.nameFa;
+          const locationKey = cityRaw ? `${c.code}|${cityBase || cityLower}` : c.code;
           return { countryCode: c.code, cityRaw, displayFa, locationKey };
         }
       }
@@ -172,6 +174,11 @@ class XrayManager extends EventEmitter {
     this.runtimeConfigPath = path.join(userDataDir, 'xray_runtime.json');
     this.proc = null;
     this.statsTimer = null;
+    this.statsInFlight = false;
+    this.autoReconnectTimer = null;
+    this.autoReconnectAttempts = 0;
+    this.userRequestedStop = false;
+    this.lastConnectedServerId = null;
     this.sessionGen = 0;
     this.windowVisible = true;
     this.lastTxBytes = 0;
@@ -179,6 +186,24 @@ class XrayManager extends EventEmitter {
     this.lastStatsTime = 0;
     this.logs = [];
     this.status = this.makeDisconnectedStatus();
+  }
+
+  /**
+   * Cleans up any orphaned SourcVPN xray.exe left behind by a previous hard crash or Task Manager kill,
+   * ensuring Wintun adapter & local ports 10808/10809 are never blocked.
+   */
+  cleanupOrphanXray() {
+    if (process.platform !== 'win32') return Promise.resolve();
+    const targetEsc = this.xrayPath.replace(/'/g, "''");
+    const ps = `Get-CimInstance Win32_Process -Filter "Name='xray.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -eq '${targetEsc}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
+    return new Promise((resolve) => {
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+        { windowsHide: true, timeout: 4000 },
+        () => resolve()
+      );
+    });
   }
 
   makeDisconnectedStatus(errorMessageFa = null) {
@@ -262,8 +287,17 @@ class XrayManager extends EventEmitter {
     return Array.from(hosts);
   }
 
-  async connect(serverId) {
+  async connect(serverId, isAutoRetry = false) {
     const gen = ++this.sessionGen;
+    this.userRequestedStop = false;
+    if (this.autoReconnectTimer) {
+      clearTimeout(this.autoReconnectTimer);
+      this.autoReconnectTimer = null;
+    }
+    if (!isAutoRetry) {
+      this.autoReconnectAttempts = 0;
+    }
+
     const state = this.store.getState();
     const targetServer =
       state.servers.find((s) => s.id === serverId) ||
@@ -275,8 +309,22 @@ class XrayManager extends EventEmitter {
       return { ok: false, errorFa: this.status.errorMessageFa };
     }
 
+    if (!fs.existsSync(this.xrayPath)) {
+      const msg = 'فایل هسته xray.exe یافت نشد. ممکن است آنتی‌ویروس آن را قرنطینه کرده باشد.';
+      this.status = this.makeDisconnectedStatus(msg);
+      this.emit('status', this.status);
+      return { ok: false, errorFa: msg };
+    }
+
     const mode = state.settings.connectionMode || 'system_proxy';
     if (mode === 'tun') {
+      const wintunPath = path.join(this.binDir, 'wintun.dll');
+      if (!fs.existsSync(wintunPath)) {
+        const msg = 'فایل درایور wintun.dll یافت نشد. برنامه را مجدداً نصب کنید.';
+        this.status = this.makeDisconnectedStatus(msg);
+        this.emit('status', this.status);
+        return { ok: false, errorFa: msg };
+      }
       const isAdmin = await windowsProxy.isRunningAsAdmin();
       if (!isAdmin) {
         const msg = 'برای فعال‌سازی حالت TUN (تونل کل سیستم و بازی‌ها)، برنامه باید با دسترسی مدیر (Administrator) اجرا شود.';
@@ -287,7 +335,12 @@ class XrayManager extends EventEmitter {
       }
     }
 
+    this.lastConnectedServerId = targetServer.id;
     await this.stopCoreOnly();
+    if (mode === 'tun') {
+      await this.cleanupOrphanXray();
+      await new Promise((r) => setTimeout(r, 250));
+    }
 
     const sub = state.subscriptions.find((s) => s.id === targetServer.subscriptionId) || null;
     const staticLocked = Boolean(sub?.isStaticIp || state.settings.staticIpAutoReconnect);
@@ -325,28 +378,50 @@ class XrayManager extends EventEmitter {
 
       let startupStderr = '';
       child.stdout.on('data', (chunk) => {
-        String(chunk).split(/\r?\n/).filter(Boolean).forEach((l) => this.appendLog(`Xray: ${l}`));
+        String(chunk)
+          .split(/\r?\n/)
+          .filter((l) => l && !l.includes('127.0.0.1:10810'))
+          .forEach((l) => this.appendLog(`Xray: ${l}`));
       });
       child.stderr.on('data', (chunk) => {
         const txt = String(chunk);
         startupStderr += txt;
-        txt.split(/\r?\n/).filter(Boolean).forEach((l) => this.appendLog(`Xray[err]: ${l}`));
+        txt
+          .split(/\r?\n/)
+          .filter((l) => l && !l.includes('127.0.0.1:10810'))
+          .forEach((l) => this.appendLog(`Xray[err]: ${l}`));
       });
       child.on('exit', async (code) => {
         if (this.proc === child) {
           this.proc = null;
           this.stopStatsPolling();
           await windowsProxy.disableSystemProxy();
-          if (gen === this.sessionGen && this.status.state !== 'DISCONNECTED') {
-            const friendly = this.mapFriendlyError(startupStderr, code);
-            this.status = this.makeDisconnectedStatus(friendly);
-            this.emit('status', this.status);
+          if (gen === this.sessionGen && !this.userRequestedStop && this.status.state !== 'DISCONNECTED') {
+            const wasRunningLong = this.status.connectedSinceMillis > 0 && Date.now() - this.status.connectedSinceMillis > 8000;
+            if (wasRunningLong && this.autoReconnectAttempts < 3 && this.lastConnectedServerId) {
+              this.autoReconnectAttempts++;
+              const backoffMs = this.autoReconnectAttempts === 1 ? 2000 : this.autoReconnectAttempts === 2 ? 5000 : 10000;
+              this.appendLog(`Xray exited unexpectedly (code ${code}) — auto-recovering attempt ${this.autoReconnectAttempts}/3 in ${backoffMs}ms...`);
+              this.updateStatus({
+                state: 'CONNECTING',
+                statusDetailFa: `قطع ناگهانی؛ در حال بازیابی خودکار اتصال (${toPersianDigits(this.autoReconnectAttempts)}/۳)...`
+              });
+              this.autoReconnectTimer = setTimeout(() => {
+                if (!this.userRequestedStop) {
+                  this.connect(this.lastConnectedServerId, true);
+                }
+              }, backoffMs);
+            } else {
+              const friendly = this.mapFriendlyError(startupStderr, code);
+              this.status = this.makeDisconnectedStatus(friendly);
+              this.emit('status', this.status);
+            }
           }
         }
       });
 
-      // Wait briefly for local HTTP port to listen
-      await this.waitForLocalPort(LOCAL_HTTP_PORT, 3500, child);
+      // Wait for local HTTP port to listen (TUN creation takes slightly longer on Windows)
+      await this.waitForLocalPort(LOCAL_HTTP_PORT, mode === 'tun' ? 6000 : 3500, child);
       if (gen !== this.sessionGen || this.proc !== child) return { ok: false };
 
       if (mode === 'system_proxy') {
@@ -372,6 +447,9 @@ class XrayManager extends EventEmitter {
       this.verifyTraffic(gen, targetServer, sub, staticLocked, state.settings);
       return { ok: true };
     } catch (err) {
+      if (gen !== this.sessionGen || this.userRequestedStop) {
+        return { ok: false };
+      }
       await this.stopCoreOnly();
       const friendly = this.mapFriendlyError(err.message);
       this.status = this.makeDisconnectedStatus(friendly);
@@ -427,6 +505,7 @@ class XrayManager extends EventEmitter {
 
     const trafficOk = delayMs !== null || exitLoc !== null;
     if (trafficOk) {
+      this.autoReconnectAttempts = 0;
       const finalPing = delayMs || 0;
       if (finalPing > 0) {
         this.store.updateServerPing(server.id, finalPing);
@@ -470,13 +549,16 @@ class XrayManager extends EventEmitter {
 
   startStatsPolling(gen) {
     this.stopStatsPolling();
+    this.statsInFlight = false;
     this.statsTimer = setInterval(() => {
-      if (gen !== this.sessionGen || !this.proc || !this.windowVisible) return;
+      if (gen !== this.sessionGen || !this.proc || !this.windowVisible || this.statsInFlight) return;
+      this.statsInFlight = true;
       execFile(
         this.xrayPath,
         ['api', 'statsquery', `--server=127.0.0.1:${LOCAL_API_PORT}`, '-pattern', 'outbound>>>proxy>>>traffic'],
-        { cwd: this.binDir, windowsHide: true, timeout: 2000 },
+        { cwd: this.binDir, windowsHide: true, timeout: 2500 },
         (err, stdout) => {
+          this.statsInFlight = false;
           if (err || gen !== this.sessionGen) return;
           try {
             const parsed = JSON.parse(stdout);
@@ -489,9 +571,11 @@ class XrayManager extends EventEmitter {
               else if (name.endsWith('downlink')) down = val;
             }
             const now = Date.now();
-            const sec = Math.max(0.5, (now - this.lastStatsTime) / 1000);
-            const upSpeed = Math.max(0, Math.round((up - this.lastTxBytes) / sec));
-            const downSpeed = Math.max(0, Math.round((down - this.lastRxBytes) / sec));
+            const deltaMs = now - this.lastStatsTime;
+            const isStaleDelta = deltaMs > 15000;
+            const sec = Math.max(0.5, deltaMs / 1000);
+            const upSpeed = isStaleDelta ? 0 : Math.max(0, Math.round((up - this.lastTxBytes) / sec));
+            const downSpeed = isStaleDelta ? 0 : Math.max(0, Math.round((down - this.lastRxBytes) / sec));
             this.lastTxBytes = up;
             this.lastRxBytes = down;
             this.lastStatsTime = now;
@@ -506,13 +590,27 @@ class XrayManager extends EventEmitter {
           }
         }
       );
-    }, 2000);
+    }, 3000);
   }
 
   stopStatsPolling() {
     if (this.statsTimer) {
       clearInterval(this.statsTimer);
       this.statsTimer = null;
+    }
+    this.statsInFlight = false;
+  }
+
+  async handleSystemResume() {
+    const wasActive =
+      !this.userRequestedStop &&
+      this.lastConnectedServerId &&
+      ['CONNECTED_VERIFIED', 'CONNECTED_NO_TRAFFIC', 'CONNECTING', 'VERIFYING_TRAFFIC'].includes(this.status.state);
+    if (!wasActive) return;
+    this.appendLog('System resumed from Sleep/Hibernate — re-anchoring active VPN session...');
+    await new Promise((r) => setTimeout(r, 2500));
+    if (!this.userRequestedStop && this.lastConnectedServerId) {
+      await this.connect(this.lastConnectedServerId, true);
     }
   }
 
@@ -549,7 +647,12 @@ class XrayManager extends EventEmitter {
   }
 
   async disconnect() {
+    this.userRequestedStop = true;
     this.sessionGen++;
+    if (this.autoReconnectTimer) {
+      clearTimeout(this.autoReconnectTimer);
+      this.autoReconnectTimer = null;
+    }
     this.appendLog('Disconnecting VPN session.');
     await this.stopCoreOnly();
     this.status = this.makeDisconnectedStatus();
@@ -557,7 +660,12 @@ class XrayManager extends EventEmitter {
   }
 
   shutdownSync() {
+    this.userRequestedStop = true;
     this.sessionGen++;
+    if (this.autoReconnectTimer) {
+      clearTimeout(this.autoReconnectTimer);
+      this.autoReconnectTimer = null;
+    }
     this.stopStatsPolling();
     windowsProxy.disableSystemProxySync();
     if (this.proc) {

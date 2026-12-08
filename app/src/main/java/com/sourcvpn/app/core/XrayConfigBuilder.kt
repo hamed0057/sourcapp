@@ -48,16 +48,17 @@ object XrayConfigBuilder {
 
         root.add("log", JsonObject().apply {
             addProperty("loglevel", "error")
+            addProperty("access", "none")
         })
 
-        // Battery-tuned connection policy
+        // Long-session tuned policy (resilient handshakes + stable idle connections)
         root.add("policy", JsonObject().apply {
             add("levels", JsonObject().apply {
                 add("8", JsonObject().apply {
-                    addProperty("connIdle", 180)
-                    addProperty("downlinkOnly", 1)
-                    addProperty("handshake", 4)
-                    addProperty("uplinkOnly", 1)
+                    addProperty("connIdle", 300)
+                    addProperty("downlinkOnly", 2)
+                    addProperty("handshake", 8)
+                    addProperty("uplinkOnly", 2)
                 })
             })
         })
@@ -255,6 +256,10 @@ object XrayConfigBuilder {
             try {
                 val custom = JsonParser.parseString(server.rawOutboundJson).asJsonObject.deepCopy()
                 custom.addProperty("tag", "proxy")
+                // Strip deprecated allowInsecure from imported legacy JSON so Xray v26 never fails
+                custom.getAsJsonObject("streamSettings")
+                    ?.getAsJsonObject("tlsSettings")
+                    ?.remove("allowInsecure")
                 return custom
             } catch (_: Exception) {
             }
@@ -659,10 +664,18 @@ object XrayConfigBuilder {
             }
         }
 
-        if (useFragment) {
+        // Keep carrier NAT mappings alive on long multi-hour sessions for TCP-based transports
+        val isTcpTransport = net != "kcp" && net != "mkcp" && net != "hysteria" && net != "udp"
+        if (isTcpTransport || useFragment) {
             stream.add("sockopt", JsonObject().apply {
-                addProperty("dialerProxy", "fragment")
-                addProperty("tcpKeepAliveIdle", 100)
+                if (useFragment) {
+                    addProperty("dialerProxy", "fragment")
+                }
+                if (isTcpTransport) {
+                    addProperty("tcpKeepAliveIdle", 45)
+                    addProperty("tcpKeepAliveInterval", 30)
+                    addProperty("tcpNoDelay", true)
+                }
             })
         }
 

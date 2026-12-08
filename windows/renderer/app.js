@@ -249,7 +249,8 @@ function renderHome() {
   if (srv) {
     srvCard.classList.remove('hidden');
     emptyCard.classList.add('hidden');
-    document.getElementById('selectedServerFlag').textContent = srv.flagEmoji || '🌐';
+    document.getElementById('selectedServerFlag').textContent =
+      srv.countryCode && srv.countryCode !== 'UN' ? srv.countryCode : 'GL';
     document.getElementById('selectedServerName').textContent = srv.name;
     document.getElementById('selectedServerCountry').textContent = srv.countryNameFa || '';
     document.getElementById('selectedServerProto').textContent = `${srv.protocol} · ${srv.securitySummary}`;
@@ -460,7 +461,7 @@ function renderSubscriptions() {
 
         const flag = document.createElement('div');
         flag.className = 'srv-flag';
-        flag.textContent = srv.flagEmoji || '🌐';
+        flag.textContent = srv.countryCode && srv.countryCode !== 'UN' ? srv.countryCode : 'GL';
 
         const main = document.createElement('div');
         main.className = 'srv-main';
