@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SourcVPN</string>
+    <string name="vpn_notification_channel">وضعیت اتصال SourcVPN</string>
+    <string name="vpn_notification_desc">نمایش وضعیت اتصال، سرور فعال و سرعت انتقال ترافیک</string>
+</resources>

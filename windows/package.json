@@ -1,0 +1,71 @@
+{
+  "name": "sourcvpn-windows",
+  "version": "3.1.0",
+  "description": "SourcVPN — کلاینت امن و پرسرعت Xray برای ویندوز (System Proxy + TUN)",
+  "main": "src/main.js",
+  "author": "SourcVPN",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/verify_windows_core.js",
+    "build:win": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.sourcvpn.windows",
+    "productName": "SourcVPN",
+    "copyright": "Copyright © SourcVPN",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SourcVPN",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "artifactName": "SourcVPN-Windows-v${version}-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "SourcVPN-Windows-v${version}-Portable.exe"
+    }
+  }
+}

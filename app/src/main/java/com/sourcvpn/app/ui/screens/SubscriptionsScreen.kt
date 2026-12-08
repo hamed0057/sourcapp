@@ -1,0 +1,826 @@
+package com.sourcvpn.app.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sourcvpn.app.data.model.ServerConfig
+import com.sourcvpn.app.data.model.SubscriptionGroup
+import com.sourcvpn.app.ui.theme.AmberWarn
+import com.sourcvpn.app.ui.theme.CoralError
+import com.sourcvpn.app.ui.theme.MintEmerald
+import com.sourcvpn.app.ui.theme.SkyCyan
+import com.sourcvpn.app.ui.viewmodel.MainUiState
+import com.sourcvpn.app.util.JalaliCalendar
+
+@Composable
+fun SubscriptionsScreen(
+    uiState: MainUiState,
+    onImportClipboard: () -> Unit,
+    onScanQr: () -> Unit,
+    onManualImport: (rawText: String, customName: String?) -> Unit,
+    onRefreshSubscription: (String) -> Unit,
+    onRefreshAll: () -> Unit,
+    onTestAll: () -> Unit,
+    onTestSingle: (ServerConfig) -> Unit,
+    onToggleSortByPing: () -> Unit,
+    onToggleOnlyFavorites: () -> Unit,
+    onToggleExpanded: (String) -> Unit,
+    onSelectServer: (ServerConfig) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onRenameSubscription: (String, String) -> Unit,
+    onSetStaticIp: (String, Boolean) -> Unit,
+    onDeleteSubscription: (String) -> Unit,
+    onDeleteServer: (String) -> Unit,
+    onCopyToast: (String) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var showManualAddDialog by remember { mutableStateOf(false) }
+    var renameTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
+    var deleteTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
+
+    val subscriptions = uiState.persisted.subscriptions
+    val allServers = uiState.persisted.servers
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        // Header + Refresh All
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = "اشتراک‌ها و سرورها",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "${JalaliCalendar.toPersianDigits(subscriptions.size)} اشتراک · ${JalaliCalendar.toPersianDigits(allServers.size)} سرور",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconButton(onClick = onRefreshAll) {
+                    Icon(Icons.Rounded.Sync, contentDescription = "به‌روزرسانی همه", tint = SkyCyan)
+                }
+                IconButton(onClick = { showManualAddDialog = true }) {
+                    Icon(Icons.Rounded.Add, contentDescription = "افزودن دستی", tint = MintEmerald)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Primary Import Bar: Clipboard + QR + Manual
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onImportClipboard,
+                enabled = !uiState.isImporting,
+                modifier = Modifier.weight(1.3f),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MintEmerald,
+                    contentColor = Color(0xFF04221B)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                if (uiState.isImporting) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF04221B))
+                } else {
+                    Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(17.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                Text("افزودن از کلیپ‌بورد", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            }
+
+            OutlinedButton(
+                onClick = onScanQr,
+                enabled = !uiState.isImporting,
+                modifier = Modifier.weight(0.9f),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+            ) {
+                Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("اسکن QR", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Action & Filter Chips: "تست همه", "مرتب‌سازی پینگ", "علاقه‌مندی‌ها"
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilledTonalButton(
+                onClick = onTestAll,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.height(36.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (uiState.isTestingAll) AmberWarn.copy(alpha = 0.2f) else SkyCyan.copy(alpha = 0.16f),
+                    contentColor = if (uiState.isTestingAll) AmberWarn else SkyCyan
+                )
+            ) {
+                if (uiState.isTestingAll) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AmberWarn)
+                    Spacer(Modifier.width(6.dp))
+                    Text("تست ${uiState.testingProgressText}", style = MaterialTheme.typography.labelSmall)
+                } else {
+                    Icon(Icons.Rounded.NetworkCheck, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("تست همه", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                }
+            }
+
+            FilterChip(
+                selected = uiState.sortByPing,
+                onClick = onToggleSortByPing,
+                label = { Text("مرتب‌سازی پینگ", style = MaterialTheme.typography.labelSmall) },
+                leadingIcon = {
+                    Icon(Icons.AutoMirrored.Rounded.Sort, null, modifier = Modifier.size(15.dp))
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MintEmerald.copy(alpha = 0.2f),
+                    selectedLabelColor = MintEmerald,
+                    selectedLeadingIconColor = MintEmerald
+                )
+            )
+
+            FilterChip(
+                selected = uiState.onlyFavorites,
+                onClick = onToggleOnlyFavorites,
+                label = { Text("علاقه‌مندی", style = MaterialTheme.typography.labelSmall) },
+                leadingIcon = {
+                    Icon(
+                        if (uiState.onlyFavorites) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = AmberWarn.copy(alpha = 0.2f),
+                    selectedLabelColor = AmberWarn,
+                    selectedLeadingIconColor = AmberWarn
+                )
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (subscriptions.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Link,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(56.dp)
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "لیست اشتراک‌ها خالی است",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "لینک اشتراک یا کانفیگ (VLESS / VMess / Trojan / Hysteria2 / WireGuard / Shadowsocks / SOCKS / Xray JSON) را کپی کنید و «افزودن از کلیپ‌بورد» را بزنید.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                items(subscriptions, key = { it.id }) { sub ->
+                    val rawServers = allServers.filter { it.subscriptionId == sub.id }
+                    val filtered = if (uiState.onlyFavorites) rawServers.filter { it.isFavorite } else rawServers
+                    val ordered = if (uiState.sortByPing) {
+                        filtered.sortedWith(
+                            compareBy<ServerConfig>(
+                                { it.lastPingMs == null || it.lastPingMs < 0 },
+                                { if ((it.lastPingMs ?: Int.MAX_VALUE) > 0) it.lastPingMs else Int.MAX_VALUE }
+                            )
+                        )
+                    } else {
+                        filtered
+                    }
+
+                    SubscriptionCard(
+                        subscription = sub,
+                        servers = ordered,
+                        totalServerCount = rawServers.size,
+                        selectedServerId = uiState.selectedServer?.id,
+                        isRefreshing = uiState.refreshingSubIds.contains(sub.id),
+                        testingServerIds = uiState.testingServerIds,
+                        onToggleExpanded = { onToggleExpanded(sub.id) },
+                        onRefresh = { onRefreshSubscription(sub.id) },
+                        onRenameClick = { renameTargetSub = sub },
+                        onToggleStaticIp = { onSetStaticIp(sub.id, !sub.isStaticIp) },
+                        onCopyUrl = {
+                            if (sub.url.isNotBlank()) {
+                                clipboard.setText(AnnotatedString(sub.url))
+                                onCopyToast("لینک اشتراک کپی شد.")
+                            }
+                        },
+                        onDeleteClick = { deleteTargetSub = sub },
+                        onSelectServer = onSelectServer,
+                        onToggleFavorite = onToggleFavorite,
+                        onTestSingle = onTestSingle,
+                        onDeleteServer = onDeleteServer
+                    )
+                }
+            }
+        }
+    }
+
+    // Manual Add Dialog
+    if (showManualAddDialog) {
+        ManualImportDialog(
+            onDismiss = { showManualAddDialog = false },
+            onConfirm = { text, name ->
+                showManualAddDialog = false
+                onManualImport(text, name)
+            }
+        )
+    }
+
+    // Rename Subscription Dialog
+    renameTargetSub?.let { sub ->
+        var draft by remember(sub.id) { mutableStateOf(sub.name) }
+        AlertDialog(
+            onDismissRequest = { renameTargetSub = null },
+            title = { Text("تغییر نام اشتراک") },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("نام دلخواه اشتراک") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onRenameSubscription(sub.id, draft)
+                    renameTargetSub = null
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTargetSub = null }) { Text("انصراف") }
+            }
+        )
+    }
+
+    // Delete Subscription Confirmation
+    deleteTargetSub?.let { sub ->
+        AlertDialog(
+            onDismissRequest = { deleteTargetSub = null },
+            title = { Text("حذف اشتراک") },
+            text = { Text("آیا مطمئن هستید می‌خواهید اشتراک «${sub.name}» و سرورهای آن را حذف کنید؟") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteSubscription(sub.id)
+                        deleteTargetSub = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CoralError)
+                ) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTargetSub = null }) { Text("انصراف") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SubscriptionCard(
+    subscription: SubscriptionGroup,
+    servers: List<ServerConfig>,
+    totalServerCount: Int,
+    selectedServerId: String?,
+    isRefreshing: Boolean,
+    testingServerIds: Set<String>,
+    onToggleExpanded: () -> Unit,
+    onRefresh: () -> Unit,
+    onRenameClick: () -> Unit,
+    onToggleStaticIp: () -> Unit,
+    onCopyUrl: () -> Unit,
+    onDeleteClick: () -> Unit,
+    onSelectServer: (ServerConfig) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onTestSingle: (ServerConfig) -> Unit,
+    onDeleteServer: (String) -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    val isExpired = JalaliCalendar.isExpired(subscription.expireTimestampSeconds)
+    val volumeSentence = JalaliCalendar.formatRemainingVolumeSentence(
+        subscription.uploadBytes,
+        subscription.downloadBytes,
+        subscription.totalBytes
+    )
+    val remainingDays = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds)
+    val shamsiExpiry = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L)
+    val lastUpdated = JalaliCalendar.formatRelativeLastUpdated(subscription.lastUpdatedMillis)
+
+    val progressColor = when {
+        isExpired -> CoralError
+        subscription.totalBytes > 0L && subscription.remainingProgress < 0.15f -> CoralError
+        subscription.totalBytes > 0L && subscription.remainingProgress < 0.35f -> AmberWarn
+        else -> MintEmerald
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (subscription.isStaticIp) SkyCyan.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            // Card Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleExpanded() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (subscription.isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = subscription.name,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (subscription.isStaticIp) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(11.dp))
+                                    Spacer(Modifier.width(3.dp))
+                                    Text(
+                                        text = "IP ثابت",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        text = "${JalaliCalendar.toPersianDigits(totalServerCount)} سرور · آخرین آپدیت: $lastUpdated",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (!subscription.isStandalone) {
+                    Spacer(Modifier.width(6.dp))
+                    FilledTonalButton(
+                        onClick = onRefresh,
+                        enabled = !isRefreshing,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "آپدیت...",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        } else {
+                            Text(
+                                text = "آپدیت اشتراک",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                Box {
+                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "منو", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("تغییر نام دلخواه") },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onRenameClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (subscription.isStaticIp) "غیرفعال‌سازی IP ثابت" else "فعال‌سازی حفظ IP ثابت") },
+                            leadingIcon = { Icon(Icons.Rounded.Lock, null) },
+                            onClick = {
+                                menuExpanded = false
+                                onToggleStaticIp()
+                            }
+                        )
+                        if (!subscription.isStandalone) {
+                            DropdownMenuItem(
+                                text = { Text("کپی لینک اشتراک") },
+                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onCopyUrl()
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("حذف اشتراک", color = CoralError) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = CoralError) },
+                            onClick = {
+                                menuExpanded = false
+                                onDeleteClick()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Quota & Shamsi Expiry (Renew lives exclusively in Bot Account / Store section)
+            if (!subscription.isStandalone) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = volumeSentence,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = buildString {
+                                    append(remainingDays)
+                                    if (subscription.expireTimestampSeconds > 0L) {
+                                        append(" · انقضا ")
+                                        append(shamsiExpiry)
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isExpired) CoralError else SkyCyan
+                            )
+                        }
+
+                        if (subscription.totalBytes > 0L) {
+                            Spacer(Modifier.height(8.dp))
+                            LinearProgressIndicator(
+                                progress = { subscription.remainingProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(7.dp)),
+                                color = progressColor,
+                                trackColor = MaterialTheme.colorScheme.surface,
+                                strokeCap = StrokeCap.Round
+                            )
+                        }
+
+                        if (!subscription.lastError.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.WarningAmber, null, tint = AmberWarn, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "${subscription.lastError} (سرورهای قبلی حفظ شدند)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AmberWarn
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Expandable Server Rows
+            AnimatedVisibility(visible = subscription.isExpanded) {
+                Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (servers.isEmpty()) {
+                        Text(
+                            text = "سروری مطابق فیلتر فعلی در این اشتراک نیست.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    } else {
+                        servers.forEach { server ->
+                            ServerRowItem(
+                                server = server,
+                                isSelected = server.id == selectedServerId,
+                                isPinnedStaticIp = subscription.isStaticIp && subscription.pinnedServerId == server.id,
+                                isTesting = testingServerIds.contains(server.id),
+                                allowDelete = subscription.isStandalone,
+                                onSelect = { onSelectServer(server) },
+                                onToggleFavorite = { onToggleFavorite(server.id) },
+                                onTestPing = { onTestSingle(server) },
+                                onDelete = { onDeleteServer(server.id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerRowItem(
+    server: ServerConfig,
+    isSelected: Boolean,
+    isPinnedStaticIp: Boolean,
+    isTesting: Boolean,
+    allowDelete: Boolean,
+    onSelect: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onTestPing: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val borderColor = if (isSelected) MintEmerald else MaterialTheme.colorScheme.outlineVariant
+    val bgColor = if (isSelected) MintEmerald.copy(alpha = 0.09f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgColor)
+            .border(if (isSelected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .clickable { onSelect() }
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Country Flag
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = server.flagEmoji, fontSize = 20.sp)
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        // Server Name, Country & Protocol
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MintEmerald,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                if (isPinnedStaticIp) {
+                    Icon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = "IP ثابت پین‌شده",
+                        tint = SkyCyan,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                }
+                Text(
+                    text = server.name,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = server.countryNameFa,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "•",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "${server.protocol.displayName} · ${server.securitySummary}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SkyCyan
+                )
+            }
+        }
+
+        Spacer(Modifier.width(6.dp))
+
+        // Tap Ping Badge to re-test single server
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onTestPing() }
+        ) {
+            if (isTesting) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = SkyCyan)
+            } else {
+                PingBadge(pingMs = server.lastPingMs)
+            }
+        }
+
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+            Icon(
+                imageVector = if (server.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                contentDescription = "علاقه‌مندی",
+                tint = if (server.isFavorite) AmberWarn else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        if (allowDelete) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = "حذف",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualImportDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (rawText: String, customName: String?) -> Unit
+) {
+    var linkText by remember { mutableStateOf("") }
+    var customName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("افزودن دستی اشتراک یا کانفیگ") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "لینک اشتراک (https://...) یا کانفیگ VLESS / VMess / Trojan / Hysteria2 / WireGuard / Shadowsocks / SOCKS / Xray JSON را وارد کنید.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = linkText,
+                    onValueChange = { linkText = it },
+                    label = { Text("لینک اشتراک یا کانفیگ") },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = customName,
+                    onValueChange = { customName = it },
+                    label = { Text("نام دلخواه (اختیاری)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(linkText, customName.takeIf { it.isNotBlank() }) },
+                enabled = linkText.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
+            ) { Text("افزودن") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("انصراف") }
+        }
+    )
+}

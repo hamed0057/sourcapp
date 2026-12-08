@@ -1,0 +1,42 @@
+# Gradle & Android build artifacts
+.gradle/
+build/
+app/build/
+captures/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+
+# Local machine & IDE configs
+local.properties
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+*.hprof
+
+# Security: NEVER commit keystores, signing credentials, tokens, or secrets
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+.env
+.env.*
+secrets/
+
+# Windows Electron build dependencies, binaries, and packaged installers
+windows/node_modules/
+windows/dist/
+windows/release/
+windows/resources/bin/
+*.exe
+*.msi
+*.zip
+*.7z

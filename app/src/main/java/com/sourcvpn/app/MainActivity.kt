@@ -1,0 +1,486 @@
+package com.sourcvpn.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import com.sourcvpn.app.ui.scanner.PortraitCaptureActivity
+import com.sourcvpn.app.ui.screens.ApnGuideScreen
+import com.sourcvpn.app.ui.screens.DiagnosticsScreen
+import com.sourcvpn.app.ui.screens.DirectDomainsScreen
+import com.sourcvpn.app.ui.screens.HomeScreen
+import com.sourcvpn.app.ui.screens.PerAppVpnScreen
+import com.sourcvpn.app.ui.screens.SettingsScreen
+import com.sourcvpn.app.ui.screens.SpeedTestScreen
+import com.sourcvpn.app.ui.screens.SubscriptionsScreen
+import com.sourcvpn.app.ui.theme.AmberWarn
+import com.sourcvpn.app.ui.theme.MintEmerald
+import com.sourcvpn.app.ui.theme.SourcVpnTheme
+import com.sourcvpn.app.ui.viewmodel.MainViewModel
+import kotlinx.coroutines.launch
+
+private enum class BottomTab(val route: String, val labelFa: String, val icon: ImageVector) {
+    HOME("home", "خانه", Icons.Rounded.Home),
+    SUBSCRIPTIONS("subscriptions", "اشتراک‌ها", Icons.Rounded.Dns),
+    SETTINGS("settings", "تنظیمات", Icons.Rounded.Settings)
+}
+
+private object ExtraRoutes {
+    const val DIAGNOSTICS = "diagnostics"
+    const val SPEED_TEST = "speed_test"
+    const val APN_GUIDE = "apn_guide"
+    const val PER_APP_VPN = "per_app_vpn"
+    const val DIRECT_DOMAINS = "direct_domains"
+}
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+    private val pendingTileConnectRequest = mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleIncomingIntent(intent)
+
+        setContent {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            SourcVpnTheme(themeMode = uiState.persisted.settings.themeMode) {
+                SourcVpnAppRoot(
+                    viewModel = viewModel,
+                    pendingTileConnect = pendingTileConnectRequest.value,
+                    onConsumeTileConnect = { pendingTileConnectRequest.value = false }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.getBooleanExtra(EXTRA_AUTO_CONNECT_FROM_TILE, false)) {
+            intent.removeExtra(EXTRA_AUTO_CONNECT_FROM_TILE)
+            pendingTileConnectRequest.value = true
+        }
+        val data = intent.dataString?.trim() ?: return
+        if (data.isBlank()) return
+        intent.data = null
+        viewModel.importFromText(data)
+    }
+
+    companion object {
+        const val EXTRA_AUTO_CONNECT_FROM_TILE = "extra_auto_connect_from_tile"
+    }
+}
+
+@Composable
+private fun SourcVpnAppRoot(
+    viewModel: MainViewModel,
+    pendingTileConnect: Boolean,
+    onConsumeTileConnect: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
+    val speedTestResult by viewModel.speedTestResult.collectAsStateWithLifecycle()
+    val logs by viewModel.logs.collectAsStateWithLifecycle()
+
+    var showVpnDisclosureDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.snackbarEvents.collect { msg ->
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    // Android 13+ Notification permission (for persistent VPN notification)
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    // Android VpnService permission launcher
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            viewModel.startVpnConnection()
+        } else {
+            scope.launch {
+                snackbarHostState.showSnackbar("برای اتصال، تایید دسترسی VPN سیستم‌عامل ضروری است.")
+            }
+        }
+    }
+
+    fun launchSystemVpnConnect() {
+        val prepareIntent = VpnService.prepare(context)
+        if (prepareIntent != null) {
+            vpnPermissionLauncher.launch(prepareIntent)
+        } else {
+            viewModel.startVpnConnection()
+        }
+    }
+
+    fun requestVpnConnect() {
+        if (uiState.selectedServer == null) {
+            scope.launch { snackbarHostState.showSnackbar("ابتدا یک اشتراک یا کانفیگ اضافه کنید.") }
+            return
+        }
+        // Google Play VpnService Policy: prominent first-time disclosure before VpnService.prepare()
+        if (!uiState.persisted.settings.hasAcceptedVpnDisclosure) {
+            showVpnDisclosureDialog = true
+            return
+        }
+        launchSystemVpnConnect()
+    }
+
+    LaunchedEffect(pendingTileConnect) {
+        if (pendingTileConnect) {
+            onConsumeTileConnect()
+            if (!uiState.vpnStatus.isActiveOrBusy) {
+                requestVpnConnect()
+            }
+        }
+    }
+
+    // QR Scanner launcher (ZXing offline portrait scanner)
+    val qrScannerLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (!contents.isNullOrBlank()) {
+            viewModel.importFromText(contents)
+        }
+    }
+
+    fun launchQrScanner() {
+        val options = ScanOptions().apply {
+            setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            setPrompt("کد QR اشتراک یا کانفیگ را داخل کادر قرار دهید")
+            setCameraId(0)
+            setBeepEnabled(false)
+            setOrientationLocked(true)
+            setCaptureActivity(PortraitCaptureActivity::class.java)
+        }
+        qrScannerLauncher.launch(options)
+    }
+
+    fun importFromClipboard() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cm?.primaryClip
+        val text = if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+        } else ""
+        if (text.isBlank()) {
+            scope.launch {
+                snackbarHostState.showSnackbar("کلیپ‌بورد خالی است. ابتدا لینک اشتراک یا کانفیگ را کپی کنید.")
+            }
+        } else {
+            viewModel.importFromText(text)
+        }
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val showBottomBar = currentRoute in BottomTab.entries.map { it.route }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ) {
+                    BottomTab.entries.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = tab.labelFa) },
+                            label = { Text(tab.labelFa, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MintEmerald,
+                                selectedTextColor = MintEmerald,
+                                indicatorColor = MintEmerald.copy(alpha = 0.16f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = BottomTab.HOME.route,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            composable(BottomTab.HOME.route) {
+                HomeScreen(
+                    uiState = uiState,
+                    onConnectClick = { requestVpnConnect() },
+                    onDisconnectClick = { viewModel.disconnectVpn() },
+                    onOpenSubscriptions = {
+                        navController.navigate(BottomTab.SUBSCRIPTIONS.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onImportClipboard = { importFromClipboard() },
+                    onScanQr = { launchQrScanner() },
+                    onOpenDiagnostics = { navController.navigate(ExtraRoutes.DIAGNOSTICS) },
+                    onRefreshSubscription = { subId -> viewModel.refreshSubscription(subId) },
+                    onAcceptNewStaticLocation = { viewModel.acceptNewStaticLocation() }
+                )
+            }
+
+            composable(BottomTab.SUBSCRIPTIONS.route) {
+                SubscriptionsScreen(
+                    uiState = uiState,
+                    onImportClipboard = { importFromClipboard() },
+                    onScanQr = { launchQrScanner() },
+                    onManualImport = { raw, name -> viewModel.importFromText(raw, name) },
+                    onRefreshSubscription = { viewModel.refreshSubscription(it) },
+                    onRefreshAll = { viewModel.refreshAllSubscriptions() },
+                    onTestAll = { viewModel.testAllServers() },
+                    onTestSingle = { viewModel.testSingleServer(it) },
+                    onToggleSortByPing = { viewModel.toggleSortByPing() },
+                    onToggleOnlyFavorites = { viewModel.toggleOnlyFavorites() },
+                    onToggleExpanded = { viewModel.toggleSubscriptionExpanded(it) },
+                    onSelectServer = { viewModel.requestSelectServer(it) },
+                    onToggleFavorite = { viewModel.toggleServerFavorite(it) },
+                    onRenameSubscription = { id, name -> viewModel.renameSubscription(id, name) },
+                    onSetStaticIp = { id, enabled -> viewModel.setSubscriptionStaticIp(id, enabled) },
+                    onDeleteSubscription = { viewModel.deleteSubscription(it) },
+                    onDeleteServer = { viewModel.deleteServer(it) },
+                    onCopyToast = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                )
+            }
+
+            composable(BottomTab.SETTINGS.route) {
+                SettingsScreen(
+                    settings = uiState.persisted.settings,
+                    logs = logs,
+                    onUpdateSettings = { viewModel.updateSettings(it) },
+                    onOpenDiagnostics = { navController.navigate(ExtraRoutes.DIAGNOSTICS) },
+                    onOpenSpeedTest = { navController.navigate(ExtraRoutes.SPEED_TEST) },
+                    onOpenApnGuide = { navController.navigate(ExtraRoutes.APN_GUIDE) },
+                    onOpenPerAppVpn = { navController.navigate(ExtraRoutes.PER_APP_VPN) },
+                    onOpenDirectDomains = { navController.navigate(ExtraRoutes.DIRECT_DOMAINS) },
+                    onClearLogs = { viewModel.clearLogs() },
+                    onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                )
+            }
+
+            composable(ExtraRoutes.DIAGNOSTICS) {
+                DiagnosticsScreen(
+                    report = diagnosticReport,
+                    onBack = { navController.popBackStack() },
+                    onRunDiagnostics = { viewModel.runDiagnostics() },
+                    onShareReportImage = {
+                        scope.launch {
+                            val uri = viewModel.createShareableDiagnosticImageUri(context)
+                            if (uri == null) {
+                                snackbarHostState.showSnackbar("ابتدا بررسی را اجرا کنید تا گزارش آماده شود.")
+                            } else {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "image/png"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "گزارش عیب‌یابی SourcVPN\nاشتراک: ${diagnosticReport.subscriptionName}\nسرور: ${diagnosticReport.serverName}\nنتیجه: ${diagnosticReport.overallSummaryFa}"
+                                    )
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری گزارش عیب‌یابی"))
+                            }
+                        }
+                    },
+                    onOpenApnGuide = { navController.navigate(ExtraRoutes.APN_GUIDE) }
+                )
+            }
+
+            composable(ExtraRoutes.SPEED_TEST) {
+                SpeedTestScreen(
+                    result = speedTestResult,
+                    isVpnConnected = uiState.vpnStatus.isConnected,
+                    activeServerName = uiState.vpnStatus.activeServerName.ifBlank {
+                        uiState.selectedServer?.name ?: ""
+                    },
+                    onBack = { navController.popBackStack() },
+                    onStartTest = { viewModel.startSpeedTest() },
+                    onStopTest = { viewModel.stopSpeedTest() }
+                )
+            }
+
+            composable(ExtraRoutes.APN_GUIDE) {
+                ApnGuideScreen(
+                    onBack = { navController.popBackStack() },
+                    onToast = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                )
+            }
+
+            composable(ExtraRoutes.PER_APP_VPN) {
+                PerAppVpnScreen(
+                    settings = uiState.persisted.settings,
+                    onUpdateSettings = { viewModel.updateSettings(it) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(ExtraRoutes.DIRECT_DOMAINS) {
+                DirectDomainsScreen(
+                    settings = uiState.persisted.settings,
+                    isVpnConnected = uiState.vpnStatus.isConnected,
+                    onUpdateSettings = { viewModel.updateSettings(it) },
+                    onReconnectVpn = { viewModel.startVpnConnection() },
+                    onToast = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+
+    // Google Play VpnService Prominent Disclosure Dialog (shown once before first VpnService.prepare)
+    if (showVpnDisclosureDialog) {
+        AlertDialog(
+            onDismissRequest = { showVpnDisclosureDialog = false },
+            title = { Text("نحوه استفاده از سرویس VPN") },
+            text = {
+                Text(
+                    text = "اپلیکیشن SourcVPN از سرویس VpnService اندروید صرفاً برای ایجاد یک تونل رمزنگاری‌شده به سروری استفاده می‌کند که خود شما وارد کرده‌اید.\n\nهیچ اطلاعات شخصی، تاریخچه وب‌گردی یا لیست برنامه‌های شما جمع‌آوری یا ذخیره نمی‌شود.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showVpnDisclosureDialog = false
+                        viewModel.updateSettings { it.copy(hasAcceptedVpnDisclosure = true) }
+                        launchSystemVpnConnect()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
+                ) {
+                    Text("متوجه شدم و اتصال")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showVpnDisclosureDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    // Static IP Change Confirmation Dialog (Country + City criterion)
+    uiState.pendingStaticIpSwitchTarget?.let { target ->
+        val pinnedLoc = uiState.selectedSubscription?.pinnedLocationLabelFa
+            ?: uiState.vpnStatus.exitLocationDisplayFa
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissStaticIpSwitchDialog() },
+            title = { Text("هشدار تغییر موقعیت ثابت") },
+            text = {
+                Text(
+                    text = buildString {
+                        append("اشتراک فعلی شما در حالت «حفظ IP ثابت» است که ملاک آن ثابت ماندن کشور و شهر خروجی است.")
+                        if (!pinnedLoc.isNullOrBlank()) {
+                            append("\nموقعیت فعلی: $pinnedLoc")
+                        }
+                        append("\n\nتغییر سرور به «${target.name}» می‌تواند کشور یا شهر خروجی شما را تغییر دهد. آیا ادامه می‌دهید؟")
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.confirmSelectServer(target) },
+                    colors = ButtonDefaults.buttonColors(containerColor = AmberWarn, contentColor = Color(0xFF1F1600))
+                ) {
+                    Text("بله، سرور را تغییر بده")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissStaticIpSwitchDialog() }) {
+                    Text("انصراف (حفظ موقعیت فعلی)")
+                }
+            }
+        )
+    }
+}
