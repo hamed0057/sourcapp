@@ -3,6 +3,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('sourcApi', {
+  windowMinimize: () => ipcRenderer.invoke('window-minimize'),
+  windowToggleMaximize: () => ipcRenderer.invoke('window-toggle-maximize'),
+  windowClose: () => ipcRenderer.invoke('window-close'),
   getBootstrap: () => ipcRenderer.invoke('get-bootstrap'),
   connectVpn: (serverId) => ipcRenderer.invoke('connect-vpn', serverId),
   disconnectVpn: () => ipcRenderer.invoke('disconnect-vpn'),
@@ -38,5 +41,6 @@ contextBridge.exposeInMainWorld('sourcApi', {
   onTestAllProgress: (cb) => ipcRenderer.on('test-all-progress', (_e, d) => cb(d)),
   onSpeedTestUpdate: (cb) => ipcRenderer.on('speed-test-update', (_e, d) => cb(d)),
   onDiagnosticsUpdate: (cb) => ipcRenderer.on('diagnostics-update', (_e, d) => cb(d)),
-  onToast: (cb) => ipcRenderer.on('toast', (_e, msg) => cb(msg))
+  onToast: (cb) => ipcRenderer.on('toast', (_e, msg) => cb(msg)),
+  onWindowMaximized: (cb) => ipcRenderer.on('window-maximized', (_e, isMax) => cb(isMax))
 });

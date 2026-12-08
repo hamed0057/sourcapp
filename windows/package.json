@@ -1,6 +1,6 @@
 {
   "name": "sourcvpn-windows",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "SourcVPN — کلاینت امن و پرسرعت Xray برای ویندوز (System Proxy + TUN)",
   "main": "src/main.js",
   "author": "SourcVPN",
@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/verify_windows_core.js",
-    "build:win": "electron-builder --win nsis portable --x64"
+    "build:win": "electron-builder --win nsis portable --x64 --ia32"
   },
   "devDependencies": {
     "electron": "^31.7.7",
@@ -29,7 +29,14 @@
     ],
     "extraResources": [
       {
-        "from": "resources/bin",
+        "from": "resources/bin/${arch}",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "resources/bin/shared",
         "to": "bin",
         "filter": [
           "**/*"
@@ -42,13 +49,15 @@
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "x64",
+            "ia32"
           ]
         },
         {
           "target": "portable",
           "arch": [
-            "x64"
+            "x64",
+            "ia32"
           ]
         }
       ],
@@ -56,16 +65,18 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SourcVPN",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
-      "artifactName": "SourcVPN-Windows-v${version}-Setup.exe"
+      "artifactName": "SourcVPN-Windows-v${version}-Setup-${arch}.exe"
     },
     "portable": {
-      "artifactName": "SourcVPN-Windows-v${version}-Portable.exe"
+      "artifactName": "SourcVPN-Windows-v${version}-Portable-${arch}.exe"
     }
   }
 }

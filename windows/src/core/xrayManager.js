@@ -162,9 +162,10 @@ async function resolveExitLocation(viaProxy = true, proxyPort = LOCAL_HTTP_PORT)
 }
 
 class XrayManager extends EventEmitter {
-  constructor(binDir, userDataDir, store) {
+  constructor(binDir, userDataDir, store, assetDir = binDir) {
     super();
     this.binDir = binDir;
+    this.assetDir = assetDir || binDir;
     this.userDataDir = userDataDir;
     this.store = store;
     this.xrayPath = path.join(binDir, 'xray.exe');
@@ -318,7 +319,7 @@ class XrayManager extends EventEmitter {
       const child = spawn(this.xrayPath, ['run', '-c', this.runtimeConfigPath], {
         cwd: this.binDir,
         windowsHide: true,
-        env: { ...process.env, XRAY_LOCATION_ASSET: this.binDir }
+        env: { ...process.env, XRAY_LOCATION_ASSET: this.assetDir }
       });
       this.proc = child;
 
@@ -587,7 +588,7 @@ class XrayManager extends EventEmitter {
       child = spawn(this.xrayPath, ['run', '-c', tempCfg], {
         cwd: this.binDir,
         windowsHide: true,
-        env: { ...process.env, XRAY_LOCATION_ASSET: this.binDir }
+        env: { ...process.env, XRAY_LOCATION_ASSET: this.assetDir }
       });
 
       await this.waitForLocalPort(probePort, 2500, child);

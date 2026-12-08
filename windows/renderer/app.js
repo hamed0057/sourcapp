@@ -139,6 +139,12 @@ function applyTheme() {
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeChoice === mode);
   });
+  const moon = document.getElementById('themeIconMoon');
+  const sun = document.getElementById('themeIconSun');
+  if (moon && sun) {
+    moon.classList.toggle('hidden', mode === 'light');
+    sun.classList.toggle('hidden', mode !== 'light');
+  }
 }
 
 function applyPingBadge(el, pingMs) {
@@ -168,30 +174,37 @@ function renderHome() {
 
   const wrap = document.getElementById('connectBtnWrap');
   const pill = document.getElementById('statusPill');
+  const tbDot = document.getElementById('titlebarStatusDot');
   const label = document.getElementById('heroBtnLabel');
   const st = vpnStatus.state;
 
   wrap.className = 'connect-hero-wrap';
   pill.className = 'status-pill';
+  if (tbDot) tbDot.className = 'titlebar-dot';
   if (st === 'CONNECTED_VERIFIED') {
     wrap.classList.add('state-connected');
     pill.classList.add('state-connected');
+    if (tbDot) tbDot.classList.add('state-connected');
     label.textContent = 'متصل';
   } else if (st === 'CONNECTED_NO_TRAFFIC') {
     wrap.classList.add('state-warn');
     pill.classList.add('state-warn');
+    if (tbDot) tbDot.classList.add('state-warn');
     label.textContent = 'بدون ترافیک';
   } else if (st === 'CONNECTING' || st === 'VERIFYING_TRAFFIC') {
     wrap.classList.add('state-busy');
     pill.classList.add('state-busy');
+    if (tbDot) tbDot.classList.add('state-busy');
     label.textContent = st === 'VERIFYING_TRAFFIC' ? 'بررسی ترافیک' : 'اتصال...';
   } else if (st === 'ERROR') {
     wrap.classList.add('state-error');
     pill.classList.add('state-error');
+    if (tbDot) tbDot.classList.add('state-error');
     label.textContent = 'اتصال';
   } else {
     wrap.classList.add('state-disconnected');
     pill.classList.add('state-disconnected');
+    if (tbDot) tbDot.classList.add('state-disconnected');
     label.textContent = 'اتصال';
   }
 
@@ -625,6 +638,21 @@ async function handleImportClipboard() {
 
 // --- Event Wiring ---
 function bindEvents() {
+  // Custom Frameless Titlebar Controls
+  const winMinBtn = document.getElementById('winMinBtn');
+  const winMaxBtn = document.getElementById('winMaxBtn');
+  const winCloseBtn = document.getElementById('winCloseBtn');
+  const quickThemeBtn = document.getElementById('quickThemeBtn');
+  if (winMinBtn) winMinBtn.onclick = () => window.sourcApi.windowMinimize();
+  if (winMaxBtn) winMaxBtn.onclick = () => window.sourcApi.windowToggleMaximize();
+  if (winCloseBtn) winCloseBtn.onclick = () => window.sourcApi.windowClose();
+  if (quickThemeBtn) {
+    quickThemeBtn.onclick = () => {
+      const next = appState.settings?.themeMode === 'light' ? 'dark' : 'light';
+      window.sourcApi.updateSettings({ themeMode: next });
+    };
+  }
+
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
@@ -784,6 +812,15 @@ window.sourcApi.onXrayLogsCleared(() => {
 });
 
 window.sourcApi.onToast((msg) => showToast(msg));
+
+window.sourcApi.onWindowMaximized((isMax) => {
+  const sq = document.getElementById('maxIconSquare');
+  const rs = document.getElementById('maxIconRestore');
+  if (sq && rs) {
+    sq.classList.toggle('hidden', isMax);
+    rs.classList.toggle('hidden', !isMax);
+  }
+});
 
 window.sourcApi.onTestAllProgress(({ active, done, total }) => {
   const btn = document.getElementById('testAllBtn');

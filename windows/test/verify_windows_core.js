@@ -11,16 +11,19 @@ const builder = require('../src/core/xrayConfigBuilder');
 const jalali = require('../src/core/jalali');
 const { DEFAULT_SETTINGS } = require('../src/core/store');
 
-const XRAY_EXE = path.join(__dirname, '..', 'resources', 'bin', 'xray.exe');
+const XRAY_X64 = path.join(__dirname, '..', 'resources', 'bin', 'x64', 'xray.exe');
+const XRAY_IA32 = path.join(__dirname, '..', 'resources', 'bin', 'ia32', 'xray.exe');
+const SHARED_ASSETS = path.join(__dirname, '..', 'resources', 'bin', 'shared');
 
-function verifyWithXrayCore(label, configObj) {
+function verifyWithXrayCore(label, configObj, xrayPath = XRAY_X64) {
   const tmpFile = path.join(os.tmpdir(), `sourcvpn_test_${Date.now()}_${Math.random().toString(16).slice(2)}.json`);
   fs.writeFileSync(tmpFile, JSON.stringify(configObj, null, 2), 'utf8');
   try {
-    const res = spawnSync(XRAY_EXE, ['run', '-test', '-c', tmpFile], {
-      cwd: path.dirname(XRAY_EXE),
+    const res = spawnSync(xrayPath, ['run', '-test', '-c', tmpFile], {
+      cwd: path.dirname(xrayPath),
+      env: { ...process.env, XRAY_LOCATION_ASSET: SHARED_ASSETS },
       encoding: 'utf8',
-      timeout: 8000
+      timeout: 12000
     });
     assert.strictEqual(res.status, 0, `${label} failed Xray -test:\n${res.stdout}\n${res.stderr}`);
     console.log(`  [PASS] Xray -test: ${label}`);
@@ -89,6 +92,8 @@ const rawJson = JSON.stringify({
 });
 const jsonRes = parser.parseImportInput(rawJson);
 assert.strictEqual(jsonRes.type, 'configs');
-verifyWithXrayCore('Raw Xray JSON', builder.buildWindowsVpnConfig(jsonRes.configs[0], DEFAULT_SETTINGS));
+verifyWithXrayCore('Raw Xray JSON (x64)', builder.buildWindowsVpnConfig(jsonRes.configs[0], DEFAULT_SETTINGS), XRAY_X64);
+verifyWithXrayCore('Raw Xray JSON (ia32 32-bit)', builder.buildWindowsVpnConfig(jsonRes.configs[0], DEFAULT_SETTINGS), XRAY_IA32);
+verifyWithXrayCore('TUN Mode (ia32 32-bit)', builder.buildWindowsVpnConfig(jsonRes.configs[0], { ...DEFAULT_SETTINGS, connectionMode: 'tun' }), XRAY_IA32);
 
-console.log('ALL WINDOWS CORE & XRAY TESTS PASSED!');
+console.log('ALL WINDOWS CORE & XRAY (x64 + ia32) TESTS PASSED!');

@@ -9,7 +9,8 @@ const {
   ipcMain,
   clipboard,
   nativeImage,
-  shell
+  shell,
+  screen
 } = require('electron');
 
 const { AppStore } = require('./core/store');
@@ -39,7 +40,15 @@ function getBinDir() {
   if (app.isPackaged) {
     return path.join(process.resourcesPath, 'bin');
   }
-  return path.join(__dirname, '..', 'resources', 'bin');
+  const archFolder = process.arch === 'ia32' ? 'ia32' : 'x64';
+  return path.join(__dirname, '..', 'resources', 'bin', archFolder);
+}
+
+function getAssetDir() {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'bin');
+  }
+  return path.join(__dirname, '..', 'resources', 'bin', 'shared');
 }
 
 function getAssetsDir() {
@@ -146,14 +155,19 @@ function createTray() {
 }
 
 function createWindow() {
+  const workArea = screen.getPrimaryDisplay().workAreaSize;
+  const initWidth = Math.min(980, Math.max(460, Math.floor(workArea.width * 0.78)));
+  const initHeight = Math.min(700, Math.max(540, Math.floor(workArea.height * 0.86)));
+
   mainWindow = new BrowserWindow({
-    width: 1020,
-    height: 720,
-    minWidth: 860,
-    minHeight: 620,
+    width: initWidth,
+    height: initHeight,
+    minWidth: 400,
+    minHeight: 520,
+    frame: false,
     title: 'SourcVPN',
     icon: path.join(getAssetsDir(), 'icon.ico'),
-    backgroundColor: '#070918',
+    backgroundColor: '#060916',
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
@@ -170,6 +184,9 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
   });
+
+  mainWindow.on('maximize', () => sendToRenderer('window-maximized', true));
+  mainWindow.on('unmaximize', () => sendToRenderer('window-maximized', false));
 
   mainWindow.on('show', () => {
     if (xrayManager) xrayManager.setWindowVisible(true);
@@ -213,7 +230,7 @@ app.whenReady().then(async () => {
 
   const userDataDir = app.getPath('userData');
   store = new AppStore(userDataDir);
-  xrayManager = new XrayManager(getBinDir(), userDataDir, store);
+  xrayManager = new XrayManager(getBinDir(), userDataDir, store, getAssetDir());
 
   xrayManager.on('status', (st) => {
     sendToRenderer('vpn-status', st);
@@ -267,6 +284,20 @@ process.on('exit', () => {
 });
 
 function registerIpcHandlers() {
+  ipcMain.handle('window-minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+  });
+
+  ipcMain.handle('window-toggle-maximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMaximized()) mainWindow.unmaximize();
+    else mainWindow.maximize();
+  });
+
+  ipcMain.handle('window-close', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+  });
+
   ipcMain.handle('get-bootstrap', async () => {
     const xrayVersion = await xrayManager.getXrayVersion();
     return {
