@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -207,7 +209,9 @@ fun SubscriptionsScreen(
 
         // Action & Filter Chips: "تست همه", "مرتب‌سازی پینگ", "علاقه‌مندی‌ها"
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -223,18 +227,18 @@ fun SubscriptionsScreen(
                 if (uiState.isTestingAll) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AmberWarn)
                     Spacer(Modifier.width(6.dp))
-                    Text("تست ${uiState.testingProgressText}", style = MaterialTheme.typography.labelSmall)
+                    Text("تست ${uiState.testingProgressText}", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                 } else {
                     Icon(Icons.Rounded.NetworkCheck, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("تست همه", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                    Text("تست همه", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
                 }
             }
 
             FilterChip(
                 selected = uiState.sortByPing,
                 onClick = onToggleSortByPing,
-                label = { Text("مرتب‌سازی پینگ", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("مرتب‌سازی پینگ", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(Icons.AutoMirrored.Rounded.Sort, null, modifier = Modifier.size(15.dp))
                 },
@@ -248,7 +252,7 @@ fun SubscriptionsScreen(
             FilterChip(
                 selected = uiState.onlyFavorites,
                 onClick = onToggleOnlyFavorites,
-                label = { Text("علاقه‌مندی", style = MaterialTheme.typography.labelSmall) },
+                label = { Text("علاقه‌مندی", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(
                         if (uiState.onlyFavorites) Icons.Rounded.Star else Icons.Rounded.StarOutline,
@@ -634,7 +638,11 @@ private fun SubscriptionCard(
                         }
                     }
                     Text(
-                        text = "${JalaliCalendar.toPersianDigits(totalServerCount)} سرور · آخرین آپدیت: $lastUpdated",
+                        text = if (subscription.isStandalone) {
+                            "${JalaliCalendar.toPersianDigits(totalServerCount)} کانفیگ تکی"
+                        } else {
+                            "${JalaliCalendar.toPersianDigits(totalServerCount)} سرور · $lastUpdated"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -824,42 +832,50 @@ private fun ServerRowItem(
     onDelete: () -> Unit
 ) {
     val borderColor = if (isSelected) MintEmerald else MaterialTheme.colorScheme.outlineVariant
-    val bgColor = if (isSelected) MintEmerald.copy(alpha = 0.09f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+    val bgColor = if (isSelected) MintEmerald.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+    val showCountryLabel = server.countryNameFa.isNotBlank() &&
+        server.countryNameFa != "نامشخص" &&
+        server.countryNameFa != "سرور بین‌المللی"
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(bgColor)
             .border(if (isSelected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
             .clickable { onSelect() }
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 11.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Country Flag
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center
+        // Row 1: Full-width Flag + Server Name + Tappable Ping Badge
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = server.flagEmoji, fontSize = 20.sp)
-        }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(MaterialTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = server.flagEmoji, fontSize = 19.sp)
+            }
 
-        Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp))
 
-        // Server Name, Country & Protocol
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 if (isSelected) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
                         tint = MintEmerald,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(5.dp))
                 }
                 if (isPinnedStaticIp) {
                     Icon(
@@ -868,7 +884,7 @@ private fun ServerRowItem(
                         tint = SkyCyan,
                         modifier = Modifier.size(14.dp)
                     )
-                    Spacer(Modifier.width(3.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
                 Text(
                     text = server.name,
@@ -878,79 +894,110 @@ private fun ServerRowItem(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(2.dp))
+
+            Spacer(Modifier.width(8.dp))
+
+            // Tap Ping Badge to re-test single server
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onTestPing() }
+            ) {
+                if (isTesting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = SkyCyan
+                    )
+                } else {
+                    PingBadge(pingMs = server.lastPingMs)
+                }
+            }
+        }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+            thickness = 0.75.dp
+        )
+
+        // Row 2: Crisp Protocol Pill + Country (start) & Compact Action Toolbar (end)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    text = server.countryNameFa,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "•",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "${server.protocol.displayName} · ${server.securitySummary}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = SkyCyan
-                )
+                Surface(
+                    shape = RoundedCornerShape(7.dp),
+                    color = SkyCyan.copy(alpha = 0.13f)
+                ) {
+                    Text(
+                        text = "${server.protocol.displayName} · ${server.securitySummary}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = SkyCyan,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+                if (showCountryLabel) {
+                    Text(
+                        text = server.countryNameFa,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(6.dp))
 
-        // Tap Ping Badge to re-test single server
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { onTestPing() }
-        ) {
-            if (isTesting) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = SkyCyan)
-            } else {
-                PingBadge(pingMs = server.lastPingMs)
-            }
-        }
-
-        IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.QrCode2,
-                contentDescription = "اشتراک‌گذاری و QR",
-                tint = SkyCyan,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.Edit,
-                contentDescription = "ویرایش کانفیگ",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = if (server.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                contentDescription = "علاقه‌مندی",
-                tint = if (server.isFavorite) AmberWarn else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(19.dp)
-            )
-        }
-
-        if (allowDelete) {
-            IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
-                    contentDescription = "حذف",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.QrCode2,
+                        contentDescription = "اشتراک‌گذاری و QR",
+                        tint = SkyCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "ویرایش کانفیگ",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = if (server.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        contentDescription = "علاقه‌مندی",
+                        tint = if (server.isFavorite) AmberWarn else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                if (allowDelete) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = "حذف",
+                            tint = CoralError.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }

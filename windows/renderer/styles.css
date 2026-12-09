@@ -1063,10 +1063,12 @@ html[data-theme='light'] .ambient-glow {
   flex-shrink: 0;
 }
 
-.srv-main { flex: 1; min-width: 0; }
+.srv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .srv-name { font-weight: 700; font-size: 13.5px; }
 .srv-sub { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; overflow: hidden; }
-.srv-sub .proto-txt { color: var(--cyan); white-space: nowrap; }
+.srv-proto-pill { font-size: 10.5px; padding: 1px 7px; border-radius: 6px; flex-shrink: 0; }
+.srv-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.icon-btn-danger:hover { color: var(--coral); }
 
 .icon-btn {
   font-family: inherit;
@@ -1536,6 +1538,16 @@ html[data-theme='light'] .ambient-glow {
   .power-icon { width: 40px; height: 40px; }
   .home-cards-grid {
     grid-template-columns: 1fr;
+  }
+  .server-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .srv-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    padding-top: 6px;
+    border-top: 1px solid var(--outline-soft);
   }
   .toast {
     bottom: 68px;

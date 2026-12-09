@@ -574,14 +574,17 @@ function renderSubscriptions() {
         setRichEmojiText(nm, (srv.id === selectedId ? '✓ ' : '') + srv.name);
         const subRow = document.createElement('div');
         subRow.className = 'srv-sub';
-        const cn = document.createElement('span');
-        cn.textContent = srv.countryNameFa || '';
-        const dot = document.createElement('span');
-        dot.textContent = '•';
         const pr = document.createElement('span');
-        pr.className = 'proto-txt';
+        pr.className = 'chip chip-cyan srv-proto-pill';
         pr.textContent = `${srv.protocol} · ${srv.securitySummary}`;
-        subRow.append(cn, dot, pr);
+        subRow.appendChild(pr);
+        const cLabel = String(srv.countryNameFa || '').trim();
+        if (cLabel && cLabel !== 'نامشخص' && cLabel !== 'سرور بین‌المللی') {
+          const cn = document.createElement('span');
+          cn.className = 'ellipsis';
+          cn.textContent = cLabel;
+          subRow.appendChild(cn);
+        }
         main.append(nm, subRow);
 
         const pingBtn = document.createElement('span');
@@ -624,19 +627,23 @@ function renderSubscriptions() {
           await window.sourcApi.toggleFavorite(srv.id);
         };
 
-        row.append(flag, main, pingBtn, qrBtn, editBtn, favBtn);
+        const actGroup = document.createElement('div');
+        actGroup.className = 'srv-actions';
+        actGroup.append(pingBtn, qrBtn, editBtn, favBtn);
 
         if (sub.isStandalone) {
           const dBtn = document.createElement('button');
-          dBtn.className = 'icon-btn';
+          dBtn.className = 'icon-btn icon-btn-danger';
           dBtn.textContent = '✕';
           dBtn.title = 'حذف کانفیگ';
           dBtn.onclick = async (e) => {
             e.stopPropagation();
             await window.sourcApi.deleteServer(srv.id);
           };
-          row.appendChild(dBtn);
+          actGroup.appendChild(dBtn);
         }
+
+        row.append(flag, main, actGroup);
 
         stack.appendChild(row);
       }

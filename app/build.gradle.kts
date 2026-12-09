@@ -35,8 +35,8 @@ android {
         applicationId = "com.sourcvpn.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 11
-        versionName = "3.4.0"
+        versionCode = 12
+        versionName = "3.4.1"
 
         buildConfigField("boolean", "ENABLE_GITHUB_UPDATER", enableGithubUpdater.toString())
 
