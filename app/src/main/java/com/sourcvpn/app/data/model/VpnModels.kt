@@ -123,7 +123,9 @@ data class AppSettings(
     val testUrl: String = "https://www.gstatic.com/generate_204",
     val disabledDirectPresetIds: Set<String> = emptySet(),
     val customDirectDomains: List<String> = emptyList(),
-    val hasAcceptedVpnDisclosure: Boolean = false
+    val hasAcceptedVpnDisclosure: Boolean = false,
+    val dismissedQuotaAlertKeys: Set<String> = emptySet(),
+    val ignoredUpdateVersion: String = ""
 )
 
 enum class VpnConnectionState {

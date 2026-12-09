@@ -5,7 +5,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.sourcvpn.app.BuildConfig
+import com.sourcvpn.app.core.AppUpdateInfo
 import com.sourcvpn.app.core.DiagnosticsEngine
+import com.sourcvpn.app.core.GitHubUpdateChecker
 import com.sourcvpn.app.core.ServerTester
 import com.sourcvpn.app.core.SpeedTestEngine
 import com.sourcvpn.app.data.model.AppSettings
@@ -79,6 +82,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _speedTestResult = MutableStateFlow(SpeedTestResult())
     val speedTestResult: StateFlow<SpeedTestResult> = _speedTestResult.asStateFlow()
+
+    private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
 
     val logs: StateFlow<List<String>> = VpnStateHolder.logs
 
@@ -436,5 +442,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearLogs() {
         VpnStateHolder.clearLogs()
+    }
+
+    fun checkForGitHubUpdates(manual: Boolean = false) {
+        if (!BuildConfig.ENABLE_GITHUB_UPDATER) return
+        viewModelScope.launch {
+            if (manual) emitMessage("در حال بررسی نسخه جدید از گیت‌هاب...")
+            val info = GitHubUpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
+            if (info != null) {
+                val ignored = repo.state.value.settings.ignoredUpdateVersion
+                if (manual || !ignored.equals(info.latestVersion, ignoreCase = true)) {
+                    _availableUpdate.value = info
+                }
+            } else if (manual) {
+                emitMessage("شما در حال استفاده از آخرین نسخه SourcVPN (${BuildConfig.VERSION_NAME}) هستید.")
+            }
+        }
+    }
+
+    fun dismissUpdateForSession() {
+        _availableUpdate.value = null
+    }
+
+    fun ignoreUpdateVersion(version: String) {
+        _availableUpdate.value = null
+        updateSettings { it.copy(ignoredUpdateVersion = version) }
     }
 }

@@ -9,6 +9,8 @@ const { spawnSync } = require('child_process');
 const parser = require('../src/core/configParser');
 const builder = require('../src/core/xrayConfigBuilder');
 const jalali = require('../src/core/jalali');
+const updateChecker = require('../src/core/updateChecker');
+const qrcodeGenerator = require('qrcode-generator');
 const { DEFAULT_SETTINGS } = require('../src/core/store');
 
 const XRAY_X64 = path.join(__dirname, '..', 'resources', 'bin', 'x64', 'xray.exe');
@@ -101,5 +103,25 @@ verifyWithXrayCore('TUN Mode (ia32 32-bit)', builder.buildWindowsVpnConfig(jsonR
 const plainVlessSrv = parser.parseSingleUri('vless://11111111-2222-3333-4444-555555555555@plain.example.ir:6060?path=%2F&security=&encryption=none&host=plain.example.ir&type=ws#DE-WS-Plain', 'sub_test');
 verifyWithXrayCore('VLESS Plain WS Probe Config', builder.buildProbeConfig(plainVlessSrv, DEFAULT_SETTINGS, 19876), XRAY_X64);
 verifyWithXrayCore('VLESS Plain WS (ia32 32-bit)', builder.buildWindowsVpnConfig(plainVlessSrv, DEFAULT_SETTINGS), XRAY_IA32);
+
+// 6. URI Serializer + UTF-8 QR generation + GitHub semver comparator
+const editedSrv = { ...plainVlessSrv, name: 'آلمان ویژه', address: 'edited.example.ir', port: 8443, path: '/v34' };
+const serializedUri = parser.serializeServerUri(editedSrv);
+const reparsedSrv = parser.parseSingleUri(serializedUri, 'sub_test');
+assert.strictEqual(reparsedSrv.name, 'آلمان ویژه');
+assert.strictEqual(reparsedSrv.address, 'edited.example.ir');
+assert.strictEqual(reparsedSrv.port, 8443);
+assert.strictEqual(reparsedSrv.path, '/v34');
+if (qrcodeGenerator.stringToBytesFuncs && qrcodeGenerator.stringToBytesFuncs['UTF-8']) {
+  qrcodeGenerator.stringToBytes = qrcodeGenerator.stringToBytesFuncs['UTF-8'];
+}
+const qr = qrcodeGenerator(0, 'M');
+qr.addData(serializedUri, 'Byte');
+qr.make();
+assert.ok(qr.createSvgTag({ scalable: true }).includes('<svg'));
+assert.strictEqual(updateChecker.isNewerVersion('v3.5.0', '3.4.0'), true);
+assert.strictEqual(updateChecker.isNewerVersion('v3.4.0', '3.4.0'), false);
+assert.strictEqual(updateChecker.isNewerVersion('v3.3.9', '3.4.0'), false);
+console.log('  [PASS] URI Serializer round-trip, UTF-8 QR SVG & GitHub semver checker');
 
 console.log('ALL WINDOWS CORE & XRAY (x64 + ia32) TESTS PASSED!');

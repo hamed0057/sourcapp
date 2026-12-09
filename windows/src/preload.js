@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   setSubscriptionStaticIp: (subId, enabled) => ipcRenderer.invoke('set-subscription-static-ip', { subId, enabled }),
   deleteSubscription: (subId) => ipcRenderer.invoke('delete-subscription', subId),
   updateServer: (serverObj) => ipcRenderer.invoke('update-server', serverObj),
+  getServerShareQr: (serverId) => ipcRenderer.invoke('get-server-share-qr', serverId),
   deleteServer: (serverId) => ipcRenderer.invoke('delete-server', serverId),
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
   updateSettings: (patch) => ipcRenderer.invoke('update-settings', patch),
@@ -33,6 +34,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   runDiagnostics: () => ipcRenderer.invoke('run-diagnostics'),
   acceptStaticLocation: () => ipcRenderer.invoke('accept-static-location'),
   clearLogs: () => ipcRenderer.invoke('clear-logs'),
+  checkForUpdates: (manual) => ipcRenderer.invoke('check-for-updates', Boolean(manual)),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
 
   onVpnStatus: (cb) => ipcRenderer.on('vpn-status', (_e, d) => cb(d)),
@@ -42,6 +44,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   onTestAllProgress: (cb) => ipcRenderer.on('test-all-progress', (_e, d) => cb(d)),
   onSpeedTestUpdate: (cb) => ipcRenderer.on('speed-test-update', (_e, d) => cb(d)),
   onDiagnosticsUpdate: (cb) => ipcRenderer.on('diagnostics-update', (_e, d) => cb(d)),
+  onUpdateAvailable: (cb) => ipcRenderer.on('update-available', (_e, d) => cb(d)),
   onToast: (cb) => ipcRenderer.on('toast', (_e, msg) => cb(msg)),
   onWindowMaximized: (cb) => ipcRenderer.on('window-maximized', (_e, isMax) => cb(isMax))
 });

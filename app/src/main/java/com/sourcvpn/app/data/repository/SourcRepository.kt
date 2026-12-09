@@ -65,7 +65,9 @@ class SourcRepository private constructor(private val appContext: Context) {
             var safeSettings = (parsed.settings ?: AppSettings()).copy(
                 selectedAppPackages = parsed.settings?.selectedAppPackages ?: emptySet(),
                 disabledDirectPresetIds = parsed.settings?.disabledDirectPresetIds ?: emptySet(),
-                customDirectDomains = parsed.settings?.customDirectDomains ?: emptyList()
+                customDirectDomains = parsed.settings?.customDirectDomains ?: emptyList(),
+                dismissedQuotaAlertKeys = parsed.settings?.dismissedQuotaAlertKeys ?: emptySet(),
+                ignoredUpdateVersion = parsed.settings?.ignoredUpdateVersion ?: ""
             )
             @Suppress("USELESS_ELVIS")
             val safeServers = (parsed.servers ?: emptyList()).map { sanitizeServerForGson(it) }
@@ -150,7 +152,8 @@ class SourcRepository private constructor(private val appContext: Context) {
             hysteriaObfsType = s.hysteriaObfsType ?: "",
             hysteriaObfsPassword = s.hysteriaObfsPassword ?: "",
             hysteriaPinSha256 = s.hysteriaPinSha256 ?: "",
-            rawOutboundJson = s.rawOutboundJson ?: ""
+            rawOutboundJson = s.rawOutboundJson ?: "",
+            finalMaskJson = s.finalMaskJson ?: ""
         )
     }
 
@@ -168,6 +171,7 @@ class SourcRepository private constructor(private val appContext: Context) {
                 } catch (_: Exception) {
                 }
             }
+            com.sourcvpn.app.widget.SourcVpnWidgetProvider.requestWidgetRefresh(appContext)
         }
     }
 
@@ -698,7 +702,7 @@ class SourcRepository private constructor(private val appContext: Context) {
             com.sourcvpn.app.data.model.ProtocolType.CUSTOM_JSON -> edited.securitySummary.ifBlank { "JSON" }
             else -> ConfigParser.buildSecuritySummary(cleanNet, cleanSec, cleanHeader)
         }
-        val normalized = edited.copy(
+        val preSerialized = edited.copy(
             name = cleanName,
             address = cleanAddr,
             port = edited.port.coerceIn(1, 65535),
@@ -710,6 +714,9 @@ class SourcRepository private constructor(private val appContext: Context) {
             flagEmoji = country.flag,
             securitySummary = summary,
             lastPingMs = null
+        )
+        val normalized = preSerialized.copy(
+            rawUri = com.sourcvpn.app.core.ConfigSerializer.serialize(preSerialized)
         )
         mutateState { st ->
             st.copy(

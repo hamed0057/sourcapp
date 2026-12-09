@@ -189,6 +189,20 @@
             </intent-filter>
         </service>
 
+        <!-- Android Home Screen Widget (one-tap VPN toggle + live status & quota) -->
+        <receiver
+            android:name=".widget.SourcVpnWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sourcvpn.app.widget.ACTION_TOGGLE_VPN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sourc_vpn_widget_info" />
+        </receiver>
+
         <!-- FileProvider for sharing diagnostic screenshots to support -->
         <provider
             android:name="androidx.core.content.FileProvider"

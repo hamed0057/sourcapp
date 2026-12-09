@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:layoutDirection="rtl"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="10dp">
+
+    <!-- App Logo -->
+    <ImageView
+        android:id="@+id/widgetLogo"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/app_name"
+        android:scaleType="centerCrop"
+        android:src="@drawable/sourcvpn_logo" />
+
+    <!-- Status + Server + Remaining Quota -->
+    <LinearLayout
+        android:id="@+id/widgetInfoBox"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widgetStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="SourcVPN · قطع"
+            android:textColor="#F1F5F9"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widgetServerText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="آماده اتصال"
+            android:textColor="#94A3C4"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/widgetQuotaText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text=""
+            android:textColor="#22D3EE"
+            android:textSize="10.5sp"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- One-tap Connect / Disconnect Pill -->
+    <TextView
+        android:id="@+id/widgetToggleBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="38dp"
+        android:background="@drawable/widget_btn_connect"
+        android:gravity="center"
+        android:minWidth="68dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="اتصال"
+        android:textColor="#04221B"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

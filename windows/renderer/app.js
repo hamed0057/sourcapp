@@ -197,6 +197,9 @@ let presetQuery = '';
 let refreshingSubIds = new Set();
 let renameTargetSubId = null;
 let editingServer = null;
+let sessionDismissedQuotaSubIds = new Set();
+let activeQuotaAlert = null;
+let pendingUpdateInfo = null;
 let toastTimer = null;
 
 function showToast(msg) {
@@ -591,6 +594,17 @@ function renderSubscriptions() {
           await window.sourcApi.testSingleServer(srv.id);
         };
 
+        const qrBtn = document.createElement('button');
+        qrBtn.className = 'icon-btn icon-btn-edit';
+        qrBtn.title = 'اشتراک‌گذاری (QR و کپی لینک)';
+        qrBtn.style.color = 'var(--cyan)';
+        qrBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M14 21h3"/></svg>';
+        qrBtn.onclick = (e) => {
+          e.stopPropagation();
+          openShareConfigDialog(srv);
+        };
+
         const editBtn = document.createElement('button');
         editBtn.className = 'icon-btn icon-btn-edit';
         editBtn.title = 'ویرایش کانفیگ';
@@ -610,7 +624,7 @@ function renderSubscriptions() {
           await window.sourcApi.toggleFavorite(srv.id);
         };
 
-        row.append(flag, main, pingBtn, editBtn, favBtn);
+        row.append(flag, main, pingBtn, qrBtn, editBtn, favBtn);
 
         if (sub.isStandalone) {
           const dBtn = document.createElement('button');
@@ -800,6 +814,98 @@ function syncConfigEditorVisibility() {
   }
 }
 
+function findPendingQuotaAlert() {
+  const subs = appState.subscriptions || [];
+  const dismissedKeys = new Set(appState.settings?.dismissedQuotaAlertKeys || []);
+  const now = Date.now();
+  const TWO_DAYS_MS = 2 * 24 * 3600 * 1000;
+
+  for (const sub of subs) {
+    if (sub.isStandalone) continue;
+    if (sessionDismissedQuotaSubIds.has(sub.id)) continue;
+    const cycleKey = `${sub.id}|${sub.expireTimestampSeconds || 0}|${sub.totalBytes || 0}`;
+    if (dismissedKeys.has(cycleKey)) continue;
+
+    const reasons = [];
+    if (sub.expireTimestampSeconds > 0) {
+      const diffMs = sub.expireTimestampSeconds * 1000 - now;
+      if (diffMs <= 0) {
+        reasons.push('مهلت زمانی اشتراک به پایان رسیده است.');
+      } else if (diffMs <= TWO_DAYS_MS) {
+        const hours = Math.floor(diffMs / 3600000);
+        const days = Math.floor(hours / 24);
+        if (days >= 1) reasons.push(`فقط ${toFa(days)} روز تا پایان اشتراک باقی مانده است.`);
+        else if (hours >= 1) reasons.push(`فقط ${toFa(hours)} ساعت تا پایان اشتراک باقی مانده است.`);
+        else reasons.push('کمتر از ۱ ساعت تا پایان اشتراک باقی مانده است.');
+      }
+    }
+
+    if (sub.totalBytes > 0) {
+      const used = Math.max(0, (sub.uploadBytes || 0) + (sub.downloadBytes || 0));
+      const rem = Math.max(0, sub.totalBytes - used);
+      const ratio = rem / sub.totalBytes;
+      if (ratio <= 0.15) {
+        if (rem <= 0) {
+          reasons.push('حجم این اشتراک به پایان رسیده است.');
+        } else {
+          reasons.push(`فقط ${formatBytesShort(rem)} از ${formatBytesShort(sub.totalBytes)} حجم اشتراک باقی مانده است.`);
+        }
+      }
+    }
+
+    if (reasons.length > 0) {
+      return { subId: sub.id, subName: sub.name, cycleKey, reasons };
+    }
+  }
+  return null;
+}
+
+function checkAndShowQuotaAlert() {
+  const dlg = document.getElementById('quotaAlertDialog');
+  if (!dlg || dlg.open) return;
+  if (document.querySelector('dialog[open]')) return;
+  const alert = findPendingQuotaAlert();
+  if (!alert) return;
+
+  activeQuotaAlert = alert;
+  const titleEl = document.getElementById('quotaAlertSubTitle');
+  setRichEmojiText(titleEl, `اشتراک «${alert.subName}» رو به اتمام است`);
+  const listEl = document.getElementById('quotaAlertReasons');
+  listEl.textContent = '';
+  for (const r of alert.reasons) {
+    const line = document.createElement('div');
+    line.textContent = `• ${r}`;
+    listEl.appendChild(line);
+  }
+  dlg.showModal();
+}
+
+function showUpdateDialog(info) {
+  if (!info || !info.hasUpdate) return;
+  pendingUpdateInfo = info;
+  const dlg = document.getElementById('updateAlertDialog');
+  if (!dlg || dlg.open) return;
+  document.getElementById('updateAlertTitle').textContent = 'نسخه جدید SourcVPN منتشر شد';
+  document.getElementById('updateAlertVersionSub').textContent =
+    `نسخه جدید: v${info.latestVersion}  ·  نسخه فعلی: v${info.currentVersion}`;
+  document.getElementById('updateAlertBody').textContent =
+    `نسخه v${info.latestVersion} هم‌اکنون در گیت‌هاب در دسترس است. برای دریافت آخرین بهبودها و رفع باگ‌ها، نسخه جدید را دانلود و نصب کنید.`;
+  dlg.showModal();
+}
+
+async function openShareConfigDialog(srv) {
+  const res = await window.sourcApi.getServerShareQr(srv.id);
+  if (!res || !res.ok) {
+    showToast(res?.messageFa || 'خطا در ساخت کد QR کانفیگ.');
+    return;
+  }
+  setRichEmojiText(document.getElementById('shareCfgSubName'), res.name || srv.name);
+  document.getElementById('shareCfgProtoBadge').textContent = res.protocol || srv.protocol;
+  document.getElementById('shareQrContainer').innerHTML = res.qrSvg || '<span class="muted small-label">QR در دسترس نیست</span>';
+  document.getElementById('shareCfgUriBox').value = res.uri || '';
+  document.getElementById('shareConfigDialog').showModal();
+}
+
 function openConfigEditorDialog(srv) {
   editingServer = { ...srv };
   document.getElementById('cfgEditProtoBadge').textContent = srv.protocol || 'VLESS';
@@ -964,6 +1070,15 @@ function bindEvents() {
     }
   };
 
+  // Share Config Dialog
+  document.getElementById('shareCopyUriBtn').onclick = async () => {
+    const uri = document.getElementById('shareCfgUriBox').value;
+    if (uri) {
+      await window.sourcApi.copyText(uri);
+      showToast('لینک کانفیگ کپی شد.');
+    }
+  };
+
   // Config Editor Dialog events
   document.getElementById('cfgNetwork').onchange = syncConfigEditorVisibility;
   document.getElementById('cfgSecurity').onchange = syncConfigEditorVisibility;
@@ -1118,12 +1233,65 @@ function bindEvents() {
     window.sourcApi.updateSettings({ launchOnStartup: e.target.checked });
   document.getElementById('settingMinTray').onchange = (e) =>
     window.sourcApi.updateSettings({ minimizeToTray: e.target.checked });
+
+  const checkUpdatesBtn = document.getElementById('checkUpdatesBtn');
+  if (checkUpdatesBtn) {
+    checkUpdatesBtn.onclick = async () => {
+      checkUpdatesBtn.disabled = true;
+      checkUpdatesBtn.textContent = 'در حال بررسی...';
+      try {
+        const res = await window.sourcApi.checkForUpdates(true);
+        if (res && !res.hasUpdate && res.messageFa) {
+          showToast(res.messageFa);
+        }
+      } finally {
+        checkUpdatesBtn.disabled = false;
+        checkUpdatesBtn.textContent = 'بررسی بروزرسانی';
+      }
+    };
+  }
+
+  // Quota / Expiry Reminder Popup actions
+  document.getElementById('quotaAlertRemindLaterBtn').onclick = () => {
+    if (activeQuotaAlert) {
+      sessionDismissedQuotaSubIds.add(activeQuotaAlert.subId);
+      activeQuotaAlert = null;
+    }
+    document.getElementById('quotaAlertDialog').close();
+  };
+  document.getElementById('quotaAlertDontShowBtn').onclick = async () => {
+    if (activeQuotaAlert) {
+      const current = Array.isArray(appState.settings?.dismissedQuotaAlertKeys)
+        ? appState.settings.dismissedQuotaAlertKeys
+        : [];
+      const next = Array.from(new Set([...current, activeQuotaAlert.cycleKey]));
+      activeQuotaAlert = null;
+      await window.sourcApi.updateSettings({ dismissedQuotaAlertKeys: next });
+    }
+    document.getElementById('quotaAlertDialog').close();
+  };
+
+  // GitHub Update Popup actions
+  document.getElementById('updateDownloadBtn').onclick = async () => {
+    const url = pendingUpdateInfo?.releaseUrl || 'https://github.com/hamed0057/sourcapp/releases/latest';
+    document.getElementById('updateAlertDialog').close();
+    await window.sourcApi.openExternal(url);
+  };
+  document.getElementById('updateIgnoreBtn').onclick = async () => {
+    const ver = pendingUpdateInfo?.latestVersion || '';
+    document.getElementById('updateAlertDialog').close();
+    if (ver) {
+      await window.sourcApi.updateSettings({ ignoredUpdateVersion: ver });
+      showToast(`اعلان نسخه v${ver} غیرفعال شد.`);
+    }
+  };
 }
 
 // --- IPC Subscriptions ---
 window.sourcApi.onStateUpdated((st) => {
   appState = st;
   renderAll();
+  checkAndShowQuotaAlert();
 });
 
 window.sourcApi.onVpnStatus((st) => {
@@ -1143,6 +1311,10 @@ window.sourcApi.onXrayLogsCleared(() => {
 });
 
 window.sourcApi.onToast((msg) => showToast(msg));
+
+window.sourcApi.onUpdateAvailable((info) => {
+  showUpdateDialog(info);
+});
 
 window.sourcApi.onWindowMaximized((isMax) => {
   const sq = document.getElementById('maxIconSquare');
@@ -1233,4 +1405,5 @@ setInterval(() => {
   document.getElementById('adminBadge').classList.toggle('hidden', !isAdmin);
   renderAll();
   renderLogs();
+  setTimeout(checkAndShowQuotaAlert, 600);
 })();

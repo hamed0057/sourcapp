@@ -1161,11 +1161,177 @@ function parseImportInput(rawInput, standaloneSubId = STANDALONE_SUB_ID) {
   };
 }
 
+function serializeServerUri(s) {
+  if (!s) return '';
+  const enc = (v) => encodeURIComponent(String(v || '').trim());
+  const fmtHost = (a) => {
+    const clean = String(a || '').trim();
+    return clean.includes(':') && !clean.startsWith('[') ? `[${clean}]` : clean;
+  };
+  const buildQuery = (pairs) =>
+    pairs
+      .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+      .map(([k, v]) => `${k}=${enc(v)}`)
+      .join('&');
+
+  const proto = s.protocol;
+  const remark = s.name && String(s.name).trim() ? `#${enc(s.name)}` : '';
+
+  if (proto === 'Xray JSON') {
+    return s.rawOutboundJson || s.rawUri || '';
+  }
+
+  if (proto === 'VLESS') {
+    const net = String(s.network || 'tcp').trim().toLowerCase() || 'tcp';
+    const sec = String(s.security || 'none').trim().toLowerCase() || 'none';
+    const params = [
+      ['encryption', String(s.encryption || 'none').trim() || 'none'],
+      ['security', sec],
+      ['type', net]
+    ];
+    if (s.flow) params.push(['flow', s.flow]);
+    if (s.headerType && String(s.headerType).toLowerCase() !== 'none') params.push(['headerType', s.headerType]);
+    if (s.host) params.push(['host', s.host]);
+    if (net === 'grpc') {
+      const svc = s.serviceName || String(s.path || '').replace(/^\/+/, '');
+      if (svc) params.push(['serviceName', svc]);
+      if (s.grpcMode) params.push(['mode', s.grpcMode]);
+    } else if (net === 'xhttp' || net === 'splithttp') {
+      if (s.path) params.push(['path', s.path]);
+      if (s.xhttpMode) params.push(['mode', s.xhttpMode]);
+      if (s.xhttpExtra) params.push(['extra', s.xhttpExtra]);
+    } else if (net === 'kcp' || net === 'mkcp') {
+      if (s.path) params.push(['seed', s.path]);
+    } else if (s.path) {
+      params.push(['path', s.path]);
+    }
+    if (sec === 'tls' || sec === 'reality') {
+      if (s.sni) params.push(['sni', s.sni]);
+      if (s.fingerprint) params.push(['fp', s.fingerprint]);
+    }
+    if (sec === 'tls') {
+      if (s.alpn) params.push(['alpn', s.alpn]);
+      if (s.echConfigList) params.push(['ech', s.echConfigList]);
+    }
+    if (sec === 'reality') {
+      if (s.realityPublicKey) params.push(['pbk', s.realityPublicKey]);
+      if (s.realityShortId) params.push(['sid', s.realityShortId]);
+      if (s.realitySpiderX) params.push(['spx', s.realitySpiderX]);
+    }
+    return `vless://${enc(s.uuid)}@${fmtHost(s.address)}:${s.port}?${buildQuery(params)}${remark}`;
+  }
+
+  if (proto === 'VMess') {
+    const net = String(s.network || 'tcp').trim().toLowerCase() || 'tcp';
+    const sec = String(s.security || 'none').trim().toLowerCase() || 'none';
+    const obj = {
+      v: '2',
+      ps: String(s.name || '').trim(),
+      add: String(s.address || '').trim(),
+      port: String(s.port || 443),
+      id: String(s.uuid || '').trim(),
+      aid: String(s.alterId || 0),
+      scy: String(s.encryption || 'auto').trim() || 'auto',
+      net,
+      type: String(s.headerType || 'none').trim() || 'none',
+      host: String(s.host || '').trim(),
+      path: net === 'grpc' ? String(s.serviceName || s.path || '').trim() : String(s.path || '').trim(),
+      tls: sec === 'tls' ? 'tls' : '',
+      sni: String(s.sni || '').trim(),
+      alpn: String(s.alpn || '').trim(),
+      fp: String(s.fingerprint || '').trim()
+    };
+    if (s.echConfigList) obj.ech = String(s.echConfigList).trim();
+    if (s.xhttpExtra) obj.extra = String(s.xhttpExtra).trim();
+    return `vmess://${Buffer.from(JSON.stringify(obj), 'utf8').toString('base64')}`;
+  }
+
+  if (proto === 'Trojan') {
+    const net = String(s.network || 'tcp').trim().toLowerCase() || 'tcp';
+    const sec = String(s.security || 'tls').trim().toLowerCase() || 'tls';
+    const params = [
+      ['security', sec],
+      ['type', net]
+    ];
+    if (s.headerType && String(s.headerType).toLowerCase() !== 'none') params.push(['headerType', s.headerType]);
+    if (s.host) params.push(['host', s.host]);
+    if (net === 'grpc') {
+      const svc = s.serviceName || String(s.path || '').replace(/^\/+/, '');
+      if (svc) params.push(['serviceName', svc]);
+      if (s.grpcMode) params.push(['mode', s.grpcMode]);
+    } else if (s.path) {
+      params.push(['path', s.path]);
+    }
+    if (sec === 'tls' || sec === 'reality') {
+      if (s.sni) params.push(['sni', s.sni]);
+      if (s.fingerprint) params.push(['fp', s.fingerprint]);
+    }
+    if (sec === 'tls') {
+      if (s.alpn) params.push(['alpn', s.alpn]);
+      if (s.echConfigList) params.push(['ech', s.echConfigList]);
+    }
+    if (sec === 'reality') {
+      if (s.realityPublicKey) params.push(['pbk', s.realityPublicKey]);
+      if (s.realityShortId) params.push(['sid', s.realityShortId]);
+      if (s.realitySpiderX) params.push(['spx', s.realitySpiderX]);
+    }
+    return `trojan://${enc(s.uuid)}@${fmtHost(s.address)}:${s.port}?${buildQuery(params)}${remark}`;
+  }
+
+  if (proto === 'Shadowsocks') {
+    const method = String(s.shadowsocksMethod || 'chacha20-ietf-poly1305').trim();
+    const userInfo = Buffer.from(`${method}:${String(s.uuid || '').trim()}`, 'utf8')
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    return `ss://${userInfo}@${fmtHost(s.address)}:${s.port}${remark}`;
+  }
+
+  if (proto === 'Hysteria2') {
+    const params = [];
+    if (s.sni) params.push(['sni', s.sni]);
+    if (s.alpn) params.push(['alpn', s.alpn]);
+    if (s.hysteriaObfsType) {
+      params.push(['obfs', s.hysteriaObfsType]);
+      if (s.hysteriaObfsPassword) params.push(['obfs-password', s.hysteriaObfsPassword]);
+    }
+    if (s.hysteriaPinSha256) params.push(['pinSHA256', s.hysteriaPinSha256]);
+    const q = buildQuery(params);
+    return `hysteria2://${enc(s.uuid)}@${fmtHost(s.address)}:${s.port}/${q ? `?${q}` : ''}${remark}`;
+  }
+
+  if (proto === 'WireGuard') {
+    const params = [];
+    if (s.wireGuardPublicKey) params.push(['publickey', s.wireGuardPublicKey]);
+    if (s.wireGuardPreSharedKey) params.push(['presharedkey', s.wireGuardPreSharedKey]);
+    if (s.wireGuardLocalAddress) params.push(['address', s.wireGuardLocalAddress]);
+    if (s.wireGuardReserved) params.push(['reserved', s.wireGuardReserved]);
+    if (s.wireGuardMtu >= 1200 && s.wireGuardMtu <= 1500) params.push(['mtu', String(s.wireGuardMtu)]);
+    const q = buildQuery(params);
+    return `wireguard://${enc(s.uuid)}@${fmtHost(s.address)}:${s.port}/${q ? `?${q}` : ''}${remark}`;
+  }
+
+  if (proto === 'SOCKS5') {
+    const auth = s.username || s.uuid ? `${enc(s.username)}:${enc(s.uuid)}@` : '';
+    return `socks5://${auth}${fmtHost(s.address)}:${s.port}${remark}`;
+  }
+
+  if (proto === 'HTTP') {
+    const scheme = String(s.security || '').toLowerCase() === 'tls' ? 'https-proxy' : 'http-proxy';
+    const auth = s.username || s.uuid ? `${enc(s.username)}:${enc(s.uuid)}@` : '';
+    return `${scheme}://${auth}${fmtHost(s.address)}:${s.port}${remark}`;
+  }
+
+  return s.rawUri || '';
+}
+
 module.exports = {
   STANDALONE_SUB_ID,
   detectCountry,
   countryByCode,
   buildSecuritySummary,
+  serializeServerUri,
   normalizeSubscriptionUrl,
   parseImportInput,
   parseSubscriptionBody,

@@ -25,6 +25,7 @@ val hasReleaseSigning = !releaseStoreFilePath.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 val enableAbiSplits = project.findProperty("splitApks")?.toString()?.toBoolean() == true
+val enableGithubUpdater = project.findProperty("enableGithubUpdater")?.toString()?.toBoolean() == true
 
 android {
     namespace = "com.sourcvpn.app"
@@ -34,8 +35,10 @@ android {
         applicationId = "com.sourcvpn.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "3.3.0"
+        versionCode = 11
+        versionName = "3.4.0"
+
+        buildConfigField("boolean", "ENABLE_GITHUB_UPDATER", enableGithubUpdater.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

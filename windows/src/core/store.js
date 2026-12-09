@@ -10,6 +10,7 @@ const {
   STANDALONE_SUB_ID,
   detectCountry,
   buildSecuritySummary,
+  serializeServerUri,
   normalizeSubscriptionUrl,
   parseImportInput,
   parseSubscriptionBody,
@@ -36,7 +37,9 @@ const DEFAULT_SETTINGS = {
   minimizeToTray: true,
   testUrl: 'https://www.gstatic.com/generate_204',
   disabledDirectPresetIds: [],
-  customDirectDomains: []
+  customDirectDomains: [],
+  dismissedQuotaAlertKeys: [],
+  ignoredUpdateVersion: ''
 };
 
 class AppStore {
@@ -61,7 +64,11 @@ class AppStore {
           : [],
         customDirectDomains: Array.isArray(parsed.settings?.customDirectDomains)
           ? parsed.settings.customDirectDomains
-          : []
+          : [],
+        dismissedQuotaAlertKeys: Array.isArray(parsed.settings?.dismissedQuotaAlertKeys)
+          ? parsed.settings.dismissedQuotaAlertKeys
+          : [],
+        ignoredUpdateVersion: String(parsed.settings?.ignoredUpdateVersion || '')
       };
       return {
         subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],
@@ -248,6 +255,7 @@ class AppStore {
       securitySummary: summary,
       lastPingMs: null
     };
+    updated.rawUri = serializeServerUri(updated);
     this.state.servers[idx] = updated;
     this.save();
     return updated;

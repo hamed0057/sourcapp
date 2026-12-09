@@ -182,6 +182,7 @@ class SourcQuickSettingsTileService : TileService() {
                 requestListeningState(context.applicationContext, component)
             } catch (_: Throwable) {
             }
+            com.sourcvpn.app.widget.SourcVpnWidgetProvider.requestWidgetRefresh(context.applicationContext)
         }
 
         /**

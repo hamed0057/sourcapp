@@ -102,7 +102,7 @@
         <div class="sidebar-footer">
           <div id="adminBadge" class="admin-pill hidden">دسترسی مدیر فعال · TUN آماده</div>
           <div class="version-line">
-            <span id="appVersionLabel">v3.3.0</span>
+            <span id="appVersionLabel">v3.4.0</span>
             <span>·</span>
             <span id="xrayVersionLabel">Xray-core</span>
           </div>
@@ -464,6 +464,13 @@
                 </div>
                 <input type="checkbox" id="settingMinTray" class="toggle-check" />
               </div>
+              <div class="setting-row">
+                <div>
+                  <strong>بررسی نسخه جدید (GitHub Releases)</strong>
+                  <p class="muted small-label">بررسی انتشار نسخه جدیدتر SourcVPN برای ویندوز</p>
+                </div>
+                <button id="checkUpdatesBtn" type="button" class="btn btn-outline btn-sm">بررسی بروزرسانی</button>
+              </div>
             </div>
           </div>
         </section>
@@ -794,6 +801,76 @@
       <div class="modal-actions">
         <button id="cfgSaveBtn" type="button" class="btn btn-primary btn-sm">ذخیره تغییرات</button>
         <button type="submit" class="btn btn-outline btn-sm">انصراف</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Quick Share Config (QR + Copy Link) Modal -->
+  <dialog id="shareConfigDialog" class="modal-dialog">
+    <form method="dialog" class="modal-box share-qr-box">
+      <div class="editor-head">
+        <div>
+          <h3>اشتراک‌گذاری کانفیگ</h3>
+          <p id="shareCfgSubName" class="muted small-label"></p>
+        </div>
+        <span id="shareCfgProtoBadge" class="chip chip-cyan">VLESS</span>
+      </div>
+      <div id="shareQrContainer" class="qr-frame"></div>
+      <p class="muted small-label" style="text-align: center; margin: 0;">این کد QR و لینک شامل آخرین تغییرات ذخیره‌شده کانفیگ است و می‌توانید آن را با گوشی اسکن کنید.</p>
+      <textarea id="shareCfgUriBox" class="text-area mono-input" dir="ltr" rows="3" readonly></textarea>
+      <div class="modal-actions">
+        <button id="shareCopyUriBtn" type="button" class="btn btn-primary btn-sm">کپی لینک کانفیگ</button>
+        <button type="submit" class="btn btn-outline btn-sm">بستن</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Low Quota / Near Expiry Reminder Popup -->
+  <dialog id="quotaAlertDialog" class="modal-dialog">
+    <form method="dialog" class="modal-box quota-alert-box">
+      <div class="alert-popup-head">
+        <span class="alert-warn-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="22" height="22">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </span>
+        <div>
+          <h3>یادآوری پایان اشتراک</h3>
+          <p id="quotaAlertSubTitle" class="muted small-label"></p>
+        </div>
+      </div>
+      <div id="quotaAlertReasons" class="quota-alert-reasons"></div>
+      <p class="quota-alert-note">برای تمدید اشتراک، لطفاً به کسی که اشتراک را از او خریداری کرده‌اید مراجعه کنید.</p>
+      <div class="modal-actions">
+        <button id="quotaAlertRemindLaterBtn" type="button" class="btn btn-primary btn-sm">بعداً یادآوری کن</button>
+        <button id="quotaAlertDontShowBtn" type="button" class="btn btn-outline btn-sm">متوجه شدم، دوباره نشان نده</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- GitHub Release Update Notifier Popup -->
+  <dialog id="updateAlertDialog" class="modal-dialog">
+    <form method="dialog" class="modal-box quota-alert-box">
+      <div class="alert-popup-head">
+        <span class="alert-update-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="22" height="22">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </span>
+        <div>
+          <h3 id="updateAlertTitle">نسخه جدید SourcVPN منتشر شد</h3>
+          <p id="updateAlertVersionSub" class="muted small-label"></p>
+        </div>
+      </div>
+      <p id="updateAlertBody" class="quota-alert-note"></p>
+      <div class="modal-actions">
+        <button id="updateDownloadBtn" type="button" class="btn btn-primary btn-sm">دانلود نسخه جدید</button>
+        <button id="updateLaterBtn" type="submit" class="btn btn-outline btn-sm">فعلاً نه</button>
+        <button id="updateIgnoreBtn" type="button" class="btn btn-outline btn-sm">نادیده گرفتن این نسخه</button>
       </div>
     </form>
   </dialog>

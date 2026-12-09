@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -67,6 +68,8 @@ import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SourcVpnTheme
 import com.sourcvpn.app.ui.viewmodel.MainViewModel
+import com.sourcvpn.app.util.SubscriptionQuotaAlert
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class BottomTab(val route: String, val labelFa: String, val icon: ImageVector) {
@@ -143,13 +146,22 @@ private fun SourcVpnAppRoot(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
     val speedTestResult by viewModel.speedTestResult.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
 
     var showVpnDisclosureDialog by remember { mutableStateOf(false) }
+    var sessionDismissedQuotaSubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { msg ->
             snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (BuildConfig.ENABLE_GITHUB_UPDATER) {
+            delay(3000)
+            viewModel.checkForGitHubUpdates(manual = false)
         }
     }
 
@@ -351,6 +363,7 @@ private fun SourcVpnAppRoot(
                     onOpenPerAppVpn = { navController.navigate(ExtraRoutes.PER_APP_VPN) },
                     onOpenDirectDomains = { navController.navigate(ExtraRoutes.DIRECT_DOMAINS) },
                     onClearLogs = { viewModel.clearLogs() },
+                    onCheckForUpdates = { viewModel.checkForGitHubUpdates(manual = true) },
                     onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                 )
             }
@@ -500,6 +513,102 @@ private fun SourcVpnAppRoot(
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissStaticIpSwitchDialog() }) {
                     Text("انصراف (حفظ موقعیت فعلی)")
+                }
+            }
+        )
+    }
+
+    // Smart Low-Quota / Near-Expiry Reminder Popup (only when <= 15% volume or <= 2 days left)
+    val pendingQuotaAlert = remember(
+        uiState.persisted.subscriptions,
+        uiState.persisted.settings.dismissedQuotaAlertKeys,
+        sessionDismissedQuotaSubIds
+    ) {
+        SubscriptionQuotaAlert.findPendingAlert(
+            subscriptions = uiState.persisted.subscriptions,
+            permanentlyDismissedKeys = uiState.persisted.settings.dismissedQuotaAlertKeys,
+            sessionDismissedSubIds = sessionDismissedQuotaSubIds
+        )
+    }
+
+    if (pendingQuotaAlert != null && !showVpnDisclosureDialog && uiState.pendingStaticIpSwitchTarget == null) {
+        AlertDialog(
+            onDismissRequest = {
+                sessionDismissedQuotaSubIds = sessionDismissedQuotaSubIds + pendingQuotaAlert.subscriptionId
+            },
+            title = { Text("یادآوری پایان اشتراک") },
+            text = {
+                Text(
+                    text = buildString {
+                        append("اشتراک «${pendingQuotaAlert.subscriptionName}» رو به اتمام است:\n")
+                        pendingQuotaAlert.reasonsFa.forEach { reason ->
+                            append("\n• $reason")
+                        }
+                        append("\n\nبرای تمدید اشتراک، لطفاً به کسی که اشتراک را از او خریداری کرده‌اید مراجعه کنید.")
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        sessionDismissedQuotaSubIds = sessionDismissedQuotaSubIds + pendingQuotaAlert.subscriptionId
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = AmberWarn, contentColor = Color(0xFF1F1600))
+                ) {
+                    Text("بعداً یادآوری کن")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateSettings {
+                            it.copy(dismissedQuotaAlertKeys = it.dismissedQuotaAlertKeys + pendingQuotaAlert.cycleKey)
+                        }
+                    }
+                ) {
+                    Text("متوجه شدم، دوباره نشان نده")
+                }
+            }
+        )
+    }
+
+    // GitHub Release Update Notifier Popup (compiled OFF in Google Play AAB builds!)
+    if (BuildConfig.ENABLE_GITHUB_UPDATER &&
+        availableUpdate != null &&
+        pendingQuotaAlert == null &&
+        !showVpnDisclosureDialog &&
+        uiState.pendingStaticIpSwitchTarget == null
+    ) {
+        val upd = availableUpdate!!
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissUpdateForSession() },
+            title = { Text("نسخه جدید SourcVPN منتشر شد") },
+            text = {
+                Text(
+                    text = "نسخه جدید v${upd.latestVersion} هم‌اکنون در دسترس است (نسخه فعلی شما: v${BuildConfig.VERSION_NAME}).\n\nبرای دریافت آخرین بهبودها و رفع باگ‌ها، نسخه جدید را دانلود و نصب کنید.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.dismissUpdateForSession()
+                        try {
+                            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(upd.releaseUrl))
+                            context.startActivity(browserIntent)
+                        } catch (_: Throwable) {
+                            scope.launch { snackbarHostState.showSnackbar("باز کردن مرورگر ناموفق بود.") }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
+                ) {
+                    Text("دانلود نسخه جدید")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.ignoreUpdateVersion(upd.latestVersion) }) {
+                    Text("این نسخه را نشان نده")
                 }
             }
         )

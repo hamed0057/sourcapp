@@ -1,10 +1,14 @@
 package com.sourcvpn.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +39,9 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Sync
@@ -71,12 +77,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sourcvpn.app.core.ConfigSerializer
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.SubscriptionGroup
 import com.sourcvpn.app.ui.theme.AmberWarn
@@ -85,6 +98,7 @@ import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SkyCyan
 import com.sourcvpn.app.ui.viewmodel.MainUiState
 import com.sourcvpn.app.util.JalaliCalendar
+import com.sourcvpn.app.util.QrCodeGenerator
 
 @Composable
 fun SubscriptionsScreen(
@@ -109,9 +123,11 @@ fun SubscriptionsScreen(
     onCopyToast: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var showManualAddDialog by remember { mutableStateOf(false) }
     var renameTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
     var deleteTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
+    var shareTargetServer by remember { mutableStateOf<ServerConfig?>(null) }
 
     val subscriptions = uiState.persisted.subscriptions
     val allServers = uiState.persisted.servers
@@ -319,6 +335,7 @@ fun SubscriptionsScreen(
                         onSelectServer = onSelectServer,
                         onToggleFavorite = onToggleFavorite,
                         onTestSingle = onTestSingle,
+                        onShareServer = { shareTargetServer = it },
                         onEditServer = onEditServer,
                         onDeleteServer = onDeleteServer
                     )
@@ -385,6 +402,140 @@ fun SubscriptionsScreen(
             }
         )
     }
+
+    // Quick Share Config Dialog (Live QR Code + Copy Link — reflects edits!)
+    shareTargetServer?.let { srv ->
+        val shareUri = remember(srv) { ConfigSerializer.serialize(srv) }
+        val qrBitmap = remember(shareUri) { QrCodeGenerator.generateBitmap(shareUri, 640) }
+        AlertDialog(
+            onDismissRequest = { shareTargetServer = null },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "اشتراک‌گذاری کانفیگ",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = SkyCyan.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = srv.protocol.displayName,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = SkyCyan,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = srv.name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (qrBitmap != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = "کد QR کانفیگ",
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .padding(10.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = "این کد QR یا لینک شامل آخرین تغییرات ذخیره‌شده کانفیگ است و می‌توانید آن را روی گوشی دیگر یا نسخه ویندوز وارد کنید.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = shareUri,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(shareUri))
+                                onCopyToast("لینک کانفیگ کپی شد.")
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MintEmerald,
+                                contentColor = Color(0xFF04221B)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "کپی لینک",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareUri)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "ارسال کانفیگ"))
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "ارسال متنی",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { shareTargetServer = null }) { Text("بستن") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -404,6 +555,7 @@ private fun SubscriptionCard(
     onSelectServer: (ServerConfig) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onTestSingle: (ServerConfig) -> Unit,
+    onShareServer: (ServerConfig) -> Unit,
     onEditServer: (ServerConfig) -> Unit,
     onDeleteServer: (String) -> Unit
 ) {
@@ -645,6 +797,7 @@ private fun SubscriptionCard(
                                 onSelect = { onSelectServer(server) },
                                 onToggleFavorite = { onToggleFavorite(server.id) },
                                 onTestPing = { onTestSingle(server) },
+                                onShare = { onShareServer(server) },
                                 onEdit = { onEditServer(server) },
                                 onDelete = { onDeleteServer(server.id) }
                             )
@@ -666,6 +819,7 @@ private fun ServerRowItem(
     onSelect: () -> Unit,
     onToggleFavorite: () -> Unit,
     onTestPing: () -> Unit,
+    onShare: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -762,7 +916,16 @@ private fun ServerRowItem(
             }
         }
 
-        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onShare, modifier = Modifier.size(30.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.QrCode2,
+                contentDescription = "اشتراک‌گذاری و QR",
+                tint = SkyCyan,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        IconButton(onClick = onEdit, modifier = Modifier.size(30.dp)) {
             Icon(
                 imageVector = Icons.Rounded.Edit,
                 contentDescription = "ویرایش کانفیگ",
@@ -771,7 +934,7 @@ private fun ServerRowItem(
             )
         }
 
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(30.dp)) {
             Icon(
                 imageVector = if (server.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                 contentDescription = "علاقه‌مندی",

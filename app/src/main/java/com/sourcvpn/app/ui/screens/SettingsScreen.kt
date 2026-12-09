@@ -34,9 +34,11 @@ import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.ToggleOn
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -90,6 +92,7 @@ fun SettingsScreen(
     onOpenPerAppVpn: () -> Unit,
     onOpenDirectDomains: () -> Unit,
     onClearLogs: () -> Unit,
+    onCheckForUpdates: () -> Unit = {},
     onShowMessage: (String) -> Unit = {}
 ) {
     var showDnsDialog by remember { mutableStateOf(false) }
@@ -191,6 +194,16 @@ fun SettingsScreen(
                 subtitle = "قطع و وصل سریع SourcVPN از منوی بالای گوشی (Quick Settings)",
                 onClick = {
                     SourcQuickSettingsTileService.requestPinQuickSettingsTile(context, onShowMessage)
+                }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsNavRow(
+                icon = Icons.Rounded.Widgets,
+                iconTint = SkyCyan,
+                title = "افزودن ویجت به صفحه اصلی گوشی",
+                subtitle = "قطع و وصل تک‌لمسی و نمایش وضعیت اتصال و حجم اشتراک روی صفحه خانه",
+                onClick = {
+                    com.sourcvpn.app.widget.SourcVpnWidgetProvider.requestPinWidget(context, onShowMessage)
                 }
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -331,6 +344,16 @@ fun SettingsScreen(
                 subtitle = "سیاست عدم ثبت لاگ (No-Logs) و اطلاعات نسخه برنامه",
                 onClick = { showPrivacyDialog = true }
             )
+            if (BuildConfig.ENABLE_GITHUB_UPDATER) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsNavRow(
+                    icon = Icons.Rounded.SystemUpdate,
+                    iconTint = MintEmerald,
+                    title = "بررسی نسخه جدید (گیت‌هاب)",
+                    subtitle = "بررسی انتشار نسخه جدید SourcVPN در GitHub Releases",
+                    onClick = onCheckForUpdates
+                )
+            }
         }
 
         // Compact App Footer

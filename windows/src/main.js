@@ -15,11 +15,17 @@ const {
 } = require('electron');
 
 const { AppStore } = require('./core/store');
+const { serializeServerUri } = require('./core/configParser');
+const qrcodeGenerator = require('qrcode-generator');
+if (qrcodeGenerator.stringToBytesFuncs && qrcodeGenerator.stringToBytesFuncs['UTF-8']) {
+  qrcodeGenerator.stringToBytes = qrcodeGenerator.stringToBytesFuncs['UTF-8'];
+}
 const { XrayManager } = require('./core/xrayManager');
 const { SpeedTestRunner } = require('./core/speedTest');
 const { runDiagnostics } = require('./core/diagnostics');
 const directBypass = require('./core/directBypass');
 const windowsProxy = require('./core/windowsProxy');
+const updateChecker = require('./core/updateChecker');
 
 let gotLock = app.requestSingleInstanceLock();
 if (!gotLock && process.argv.includes('--auto-connect-tun')) {
@@ -294,6 +300,21 @@ app.whenReady().then(async () => {
       if (sel) xrayManager.connect(sel.id);
     }, 900);
   }
+
+  // Silently check GitHub Releases for newer SourcVPN Windows versions after startup
+  setTimeout(async () => {
+    try {
+      const res = await updateChecker.checkLatestRelease(app.getVersion(), xrayManager.isLocalProxyReady());
+      if (res && res.hasUpdate) {
+        const ignored = String(store.getState().settings.ignoredUpdateVersion || '').trim();
+        if (ignored.toLowerCase() !== String(res.latestVersion || '').toLowerCase()) {
+          sendToRenderer('update-available', res);
+        }
+      }
+    } catch {
+      // silent background check
+    }
+  }, 3500);
 });
 
 app.on('before-quit', () => {
@@ -477,6 +498,22 @@ function registerIpcHandlers() {
     return { ok: true, messageFa: `تغییرات کانفیگ «${updated.name}» ذخیره شد.` };
   });
 
+  ipcMain.handle('get-server-share-qr', async (_e, serverId) => {
+    const srv = store.getState().servers.find((s) => s.id === serverId);
+    if (!srv) return { ok: false, messageFa: 'سرور مورد نظر یافت نشد.' };
+    const uri = serializeServerUri(srv);
+    let qrSvg = '';
+    try {
+      const qr = qrcodeGenerator(0, 'M');
+      qr.addData(uri, 'Byte');
+      qr.make();
+      qrSvg = qr.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+    } catch {
+      qrSvg = '';
+    }
+    return { ok: true, uri, qrSvg, name: srv.name, protocol: srv.protocol };
+  });
+
   ipcMain.handle('delete-server', async (_e, serverId) => {
     if (xrayManager.status.activeServerId === serverId) {
       await xrayManager.disconnect();
@@ -629,6 +666,25 @@ function registerIpcHandlers() {
   ipcMain.handle('clear-logs', async () => {
     xrayManager.clearLogs();
     return { ok: true };
+  });
+
+  ipcMain.handle('check-for-updates', async (_e, manual = false) => {
+    const res = await updateChecker.checkLatestRelease(app.getVersion(), xrayManager.isLocalProxyReady());
+    if (res && res.hasUpdate) {
+      const ignored = String(store.getState().settings.ignoredUpdateVersion || '').trim();
+      if (manual || ignored.toLowerCase() !== String(res.latestVersion || '').toLowerCase()) {
+        sendToRenderer('update-available', res);
+      }
+      return { ok: true, hasUpdate: true, ...res };
+    }
+    if (res && res.error) {
+      return { ok: false, hasUpdate: false, messageFa: 'بررسی نسخه جدید ناموفق بود. اتصال اینترنت را بررسی کنید.' };
+    }
+    return {
+      ok: true,
+      hasUpdate: false,
+      messageFa: `شما در حال استفاده از آخرین نسخه SourcVPN (v${app.getVersion()}) هستید.`
+    };
   });
 
   ipcMain.handle('open-external', async (_e, url) => {
