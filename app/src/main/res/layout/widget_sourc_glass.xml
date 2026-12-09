@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget Style 4: Frosted Glass Capsule (4x1 Minimalist Semi-Transparent Pill with Circular Power Button) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glassWidgetRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_glass_capsule_bg"
+    android:gravity="center_vertical"
+    android:layoutDirection="rtl"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="8dp">
+
+    <!-- Status Glow Dot -->
+    <ImageView
+        android:id="@+id/glassStatusDot"
+        android:layout_width="10dp"
+        android:layout_height="10dp"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_dot_disconnected" />
+
+    <!-- Clean 2-Line Minimalist Text -->
+    <LinearLayout
+        android:id="@+id/glassInfoBox"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="11dp"
+        android:layout_marginEnd="11dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/glassStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="SourcVPN · قطع"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/glassSubText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="آماده اتصال"
+            android:textColor="#D0DCEB"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Circular Power Button -->
+    <FrameLayout
+        android:id="@+id/glassToggleBtn"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/widget_orb_disconnected">
+
+        <ImageView
+            android:id="@+id/glassPowerIcon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="اتصال یا قطع VPN"
+            android:src="@drawable/ic_widget_power" />
+    </FrameLayout>
+
+</LinearLayout>

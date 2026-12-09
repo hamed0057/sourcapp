@@ -99,6 +99,7 @@ fun SettingsScreen(
     var showAdvancedCoreDialog by remember { mutableStateOf(false) }
     var showLogsDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showWidgetPickerDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val ignoringBatteryOpt = remember { ApnSettingsLauncher.isIgnoringBatteryOptimizations(context) }
@@ -200,11 +201,9 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = Icons.Rounded.Widgets,
                 iconTint = SkyCyan,
-                title = "افزودن ویجت به صفحه اصلی گوشی",
-                subtitle = "قطع و وصل تک‌لمسی و نمایش وضعیت اتصال و حجم اشتراک روی صفحه خانه",
-                onClick = {
-                    com.sourcvpn.app.widget.SourcVpnWidgetProvider.requestPinWidget(context, onShowMessage)
-                }
+                title = "افزودن ویجت به صفحه اصلی گوشی (۴ مدل)",
+                subtitle = "انتخاب از بین نوار کلاسیک، دکمه دایره‌ای، داشبورد کامل و کپسول شیشه‌ای",
+                onClick = { showWidgetPickerDialog = true }
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsNavRow(
@@ -381,6 +380,81 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (showWidgetPickerDialog) {
+        AlertDialog(
+            onDismissRequest = { showWidgetPickerDialog = false },
+            title = { Text("انتخاب سبک ویجت صفحه اصلی") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "یکی از ۴ مدل ویجت SourcVPN را انتخاب کنید تا روی صفحه اصلی گوشی اضافه شود:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    com.sourcvpn.app.widget.SourcWidgetStyle.entries.forEach { style ->
+                        Card(
+                            onClick = {
+                                showWidgetPickerDialog = false
+                                com.sourcvpn.app.widget.SourcWidgetHelper.requestPinWidgetStyle(
+                                    context = context,
+                                    style = style,
+                                    onMessage = onShowMessage
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = style.titleFa,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(SkyCyan.copy(alpha = 0.16f))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = style.sizeBadge,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = SkyCyan
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = style.subtitleFa,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showWidgetPickerDialog = false }) { Text("بستن") }
+            }
+        )
     }
 
     if (showDnsDialog) {

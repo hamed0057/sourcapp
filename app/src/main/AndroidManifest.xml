@@ -189,11 +189,11 @@
             </intent-filter>
         </service>
 
-        <!-- Android Home Screen Widget (one-tap VPN toggle + live status & quota) -->
+        <!-- Android Home Screen Widgets (4 distinct styles!) -->
         <receiver
             android:name=".widget.SourcVpnWidgetProvider"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/widget_label_classic">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.sourcvpn.app.widget.ACTION_TOGGLE_VPN" />
@@ -201,6 +201,45 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/sourc_vpn_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SourcVpnOrbWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label_orb">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sourcvpn.app.widget.ACTION_TOGGLE_VPN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sourc_vpn_orb_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SourcVpnDashboardWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label_dashboard">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sourcvpn.app.widget.ACTION_TOGGLE_VPN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sourc_vpn_dashboard_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SourcVpnGlassWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label_glass">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.sourcvpn.app.widget.ACTION_TOGGLE_VPN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/sourc_vpn_glass_widget_info" />
         </receiver>
 
         <!-- FileProvider for sharing diagnostic screenshots to support -->

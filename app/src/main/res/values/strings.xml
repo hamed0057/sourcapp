@@ -3,5 +3,12 @@
     <string name="app_name">SourcVPN</string>
     <string name="vpn_notification_channel">وضعیت اتصال SourcVPN</string>
     <string name="vpn_notification_desc">نمایش وضعیت اتصال، سرور فعال و سرعت انتقال ترافیک</string>
-    <string name="widget_description">قطع و وصل تک‌لمسی SourcVPN به همراه وضعیت اتصال و حجم باقی‌مانده اشتراک</string>
+    <string name="widget_description">نوار کلاسیک (۴×۱) — وضعیت اتصال، سرور، حجم و دکمه قطع و وصل</string>
+    <string name="widget_label_classic">SourcVPN · نوار کلاسیک</string>
+    <string name="widget_label_orb">SourcVPN · دکمه دایره‌ای</string>
+    <string name="widget_orb_description">دکمه دایره‌ای مینی‌مال (۲×۲) — دکمه پاور نئونی درخشان برای قطع و وصل سریع</string>
+    <string name="widget_label_dashboard">SourcVPN · داشبورد کامل</string>
+    <string name="widget_dashboard_description">داشبورد کامل (۴×۲) — وضعیت، پینگ، موقعیت خروجی و نوار پیشرفت حجم اشتراک</string>
+    <string name="widget_label_glass">SourcVPN · کپسول شیشه‌ای</string>
+    <string name="widget_glass_description">کپسول شیشه‌ای نیمه‌شفاف (۴×۱) — طراحی مینیمال گرد با دکمه پاور دایره‌ای</string>
 </resources>
