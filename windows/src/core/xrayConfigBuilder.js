@@ -29,18 +29,66 @@ function isIpLiteral(host) {
   });
 }
 
+function isPrivateOrLocalAddress(rawHost) {
+  const host = String(rawHost || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host === '::1' || host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.internal')) {
+    return true;
+  }
+  const parts = host.split('.');
+  if (parts.length === 4 && parts.every((p) => /^\d+$/.test(p))) {
+    const [a, b] = parts.map(Number);
+    if (a === 10 || a === 127) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 169 && b === 254) return true;
+  }
+  return false;
+}
+
+/**
+ * Xray-core v26.7.11+ blocks unencrypted VLESS/Trojan targeting public IPs/domains directly.
+ * Dialing through an internal freedom redirect outbound keeps full Xray v26 compatibility
+ * while preserving exact transport headers (WS Host, path, etc.).
+ */
+function needsPlainRelay(server) {
+  const sec = String(server.security || 'none').trim().toLowerCase() || 'none';
+  if (sec !== 'none') return false;
+  if (isPrivateOrLocalAddress(server.address)) return false;
+  if (server.protocol === 'VLESS') {
+    const enc = String(server.encryption || 'none').trim().toLowerCase() || 'none';
+    return enc === 'none';
+  }
+  if (server.protocol === 'Trojan') return true;
+  return false;
+}
+
+function buildPlainRelayOutbound(server) {
+  const rawAddr = String(server.address || '').trim();
+  const formattedHost = rawAddr.includes(':') && !rawAddr.startsWith('[') ? `[${rawAddr}]` : rawAddr;
+  return {
+    tag: 'plain-relay',
+    protocol: 'freedom',
+    settings: {
+      domainStrategy: 'UseIP',
+      redirect: `${formattedHost}:${server.port}`
+    }
+  };
+}
+
 function canUseFragment(server, settings) {
-  if (!settings.enableFragment) return false;
-  if ((server.security || '').toLowerCase() === 'reality') return false;
+  if (!settings.enableFragment && !server.enableFragmentOverride) return false;
+  const sec = String(server.security || 'none').trim().toLowerCase() || 'none';
+  if (sec !== 'tls') return false;
   const net = (server.network || 'tcp').toLowerCase();
   if (['kcp', 'mkcp', 'udp', 'hysteria'].includes(net)) return false;
   return ['VLESS', 'VMess', 'Trojan', 'Shadowsocks'].includes(server.protocol);
 }
 
-function buildStreamSettings(server, useFragment) {
+function buildStreamSettings(server, useFragment, usePlainRelay = false) {
   const rawNet = (server.network || 'tcp').toLowerCase();
   const net = rawNet === 'raw' ? 'tcp' : rawNet === 'splithttp' ? 'xhttp' : rawNet === 'mkcp' ? 'kcp' : rawNet;
   const sec = (server.security || 'none').toLowerCase() || 'none';
+  const effectiveHost = String(server.host || '').trim() || (usePlainRelay ? String(server.address || '').trim() : '');
   const stream = { network: net, security: sec };
 
   if (sec === 'tls') {
@@ -89,18 +137,17 @@ function buildStreamSettings(server, useFragment) {
     };
   } else if (net === 'ws') {
     const wsSettings = { path: server.path || '/' };
-    if (server.host) {
-      wsSettings.host = server.host;
-      wsSettings.headers = { Host: server.host };
+    if (effectiveHost) {
+      wsSettings.host = effectiveHost;
     }
     stream.wsSettings = wsSettings;
   } else if (net === 'httpupgrade') {
     const hu = { path: server.path || '/' };
-    if (server.host) hu.host = server.host;
+    if (effectiveHost) hu.host = effectiveHost;
     stream.httpupgradeSettings = hu;
   } else if (net === 'xhttp') {
     const xh = { path: server.path || '/', mode: server.xhttpMode || 'auto' };
-    if (server.host) xh.host = server.host;
+    if (effectiveHost) xh.host = effectiveHost;
     if (server.xhttpExtra) {
       try {
         xh.extra = JSON.parse(server.xhttpExtra);
@@ -126,10 +173,22 @@ function buildStreamSettings(server, useFragment) {
     stream.kcpSettings = ks;
   }
 
+  if (server.finalMaskJson && String(server.finalMaskJson).trim()) {
+    try {
+      const parsedMask = JSON.parse(server.finalMaskJson);
+      if (parsedMask && typeof parsedMask === 'object' && !Array.isArray(parsedMask)) {
+        stream.finalmask = parsedMask;
+      }
+    } catch {
+      // ignore invalid finalMask JSON
+    }
+  }
+
   const isTcpTransport = !['kcp', 'mkcp', 'hysteria', 'udp'].includes(net);
-  if (isTcpTransport || useFragment) {
+  if (isTcpTransport || useFragment || usePlainRelay) {
     stream.sockopt = {};
-    if (useFragment) stream.sockopt.dialerProxy = 'fragment';
+    if (usePlainRelay) stream.sockopt.dialerProxy = 'plain-relay';
+    else if (useFragment) stream.sockopt.dialerProxy = 'fragment';
     if (isTcpTransport) {
       stream.sockopt.tcpKeepAliveIdle = 45;
       stream.sockopt.tcpKeepAliveInterval = 30;
@@ -202,7 +261,7 @@ function buildWireGuardSettings(server) {
   return out;
 }
 
-function buildProxyOutbound(server, settings, useFragment) {
+function buildProxyOutbound(server, settings, useFragment, usePlainRelay = false) {
   if (server.protocol === 'Xray JSON' && server.rawOutboundJson) {
     try {
       const custom = JSON.parse(server.rawOutboundJson);
@@ -217,6 +276,7 @@ function buildProxyOutbound(server, settings, useFragment) {
   }
 
   const outbound = { tag: 'proxy' };
+  const effectiveAddress = usePlainRelay ? '127.0.0.1' : server.address;
 
   if (server.protocol === 'VLESS') {
     const user = {
@@ -226,8 +286,8 @@ function buildProxyOutbound(server, settings, useFragment) {
     };
     if (server.flow) user.flow = server.flow;
     outbound.protocol = 'vless';
-    outbound.settings = { vnext: [{ address: server.address, port: server.port, users: [user] }] };
-    outbound.streamSettings = buildStreamSettings(server, useFragment);
+    outbound.settings = { vnext: [{ address: effectiveAddress, port: server.port, users: [user] }] };
+    outbound.streamSettings = buildStreamSettings(server, useFragment, usePlainRelay);
   } else if (server.protocol === 'VMess') {
     outbound.protocol = 'vmess';
     outbound.settings = {
@@ -246,13 +306,13 @@ function buildProxyOutbound(server, settings, useFragment) {
         }
       ]
     };
-    outbound.streamSettings = buildStreamSettings(server, useFragment);
+    outbound.streamSettings = buildStreamSettings(server, useFragment, false);
   } else if (server.protocol === 'Trojan') {
     outbound.protocol = 'trojan';
     outbound.settings = {
-      servers: [{ address: server.address, port: server.port, password: server.uuid, level: 8 }]
+      servers: [{ address: effectiveAddress, port: server.port, password: server.uuid, level: 8 }]
     };
-    outbound.streamSettings = buildStreamSettings(server, useFragment);
+    outbound.streamSettings = buildStreamSettings(server, useFragment, usePlainRelay);
   } else if (server.protocol === 'Shadowsocks') {
     outbound.protocol = 'shadowsocks';
     outbound.settings = {
@@ -374,8 +434,13 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
     });
   }
 
-  const useFragment = canUseFragment(server, settings);
-  const outbounds = [buildProxyOutbound(server, settings, useFragment)];
+  const usePlainRelay = needsPlainRelay(server);
+  const useFragment = !usePlainRelay && canUseFragment(server, settings);
+  const outbounds = [buildProxyOutbound(server, settings, useFragment, usePlainRelay)];
+
+  if (usePlainRelay) {
+    outbounds.push(buildPlainRelayOutbound(server));
+  }
 
   if (useFragment) {
     outbounds.push({
@@ -471,6 +536,13 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
  * Lightweight temporary HTTP proxy config on a random local port for real end-to-end Xray ping testing!
  */
 function buildProbeConfig(server, settings, probePort) {
+  const usePlainRelay = needsPlainRelay(server);
+  const outbounds = [
+    buildProxyOutbound(server, { ...settings, enableMux: false, enableFragment: false }, false, usePlainRelay)
+  ];
+  if (usePlainRelay) {
+    outbounds.push(buildPlainRelayOutbound(server));
+  }
   return {
     log: { loglevel: 'none' },
     inbounds: [
@@ -482,9 +554,7 @@ function buildProbeConfig(server, settings, probePort) {
         settings: { userLevel: 8 }
       }
     ],
-    outbounds: [
-      buildProxyOutbound(server, { ...settings, enableMux: false, enableFragment: false }, false)
-    ]
+    outbounds
   };
 }
 

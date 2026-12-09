@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   renameSubscription: (subId, name) => ipcRenderer.invoke('rename-subscription', { subId, name }),
   setSubscriptionStaticIp: (subId, enabled) => ipcRenderer.invoke('set-subscription-static-ip', { subId, enabled }),
   deleteSubscription: (subId) => ipcRenderer.invoke('delete-subscription', subId),
+  updateServer: (serverObj) => ipcRenderer.invoke('update-server', serverObj),
   deleteServer: (serverId) => ipcRenderer.invoke('delete-server', serverId),
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
   updateSettings: (patch) => ipcRenderer.invoke('update-settings', patch),

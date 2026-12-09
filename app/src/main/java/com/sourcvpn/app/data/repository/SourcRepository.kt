@@ -682,6 +682,42 @@ class SourcRepository private constructor(private val appContext: Context) {
         }
     }
 
+    suspend fun updateServer(edited: ServerConfig) {
+        val cleanName = edited.name.trim().ifBlank { "${edited.address.trim()}:${edited.port}" }
+        val cleanAddr = edited.address.trim()
+        val cleanNet = edited.network.trim().lowercase().ifBlank { "tcp" }
+        val cleanSec = edited.security.trim().lowercase().ifBlank { "none" }
+        val cleanHeader = edited.headerType.trim().lowercase().ifBlank { "none" }
+        val country = com.sourcvpn.app.util.CountryDetector.detect(cleanName, cleanAddr)
+        val summary = when (edited.protocol) {
+            com.sourcvpn.app.data.model.ProtocolType.HYSTERIA2 ->
+                if (edited.hysteriaObfsType.equals("salamander", ignoreCase = true)) "QUIC · Salamander" else "QUIC · TLS"
+            com.sourcvpn.app.data.model.ProtocolType.WIREGUARD -> "UDP · WG"
+            com.sourcvpn.app.data.model.ProtocolType.SOCKS -> "SOCKS5"
+            com.sourcvpn.app.data.model.ProtocolType.HTTP -> if (cleanSec == "tls") "HTTPS" else "HTTP"
+            com.sourcvpn.app.data.model.ProtocolType.CUSTOM_JSON -> edited.securitySummary.ifBlank { "JSON" }
+            else -> ConfigParser.buildSecuritySummary(cleanNet, cleanSec, cleanHeader)
+        }
+        val normalized = edited.copy(
+            name = cleanName,
+            address = cleanAddr,
+            port = edited.port.coerceIn(1, 65535),
+            network = cleanNet,
+            security = cleanSec,
+            headerType = cleanHeader,
+            countryCode = country.code,
+            countryNameFa = country.nameFa,
+            flagEmoji = country.flag,
+            securitySummary = summary,
+            lastPingMs = null
+        )
+        mutateState { st ->
+            st.copy(
+                servers = st.servers.map { if (it.id == normalized.id) normalized else it }
+            )
+        }
+    }
+
     suspend fun deleteServer(serverId: String) {
         mutateState { st ->
             val remainingServers = st.servers.filterNot { it.id == serverId }

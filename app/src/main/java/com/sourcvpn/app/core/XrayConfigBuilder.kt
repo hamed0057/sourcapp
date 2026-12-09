@@ -112,11 +112,15 @@ object XrayConfigBuilder {
             })
         })
 
-        val useFragment = canUseFragment(server, settings)
+        val usePlainRelay = needsPlainRelay(server)
+        val useFragment = !usePlainRelay && canUseFragment(server, settings)
 
-        // Outbounds: proxy, optional fragment dialer, direct, block
+        // Outbounds: proxy, optional plain-relay/fragment dialer, direct, block
         root.add("outbounds", JsonArray().apply {
-            add(buildProxyOutbound(server, settings, useFragment))
+            add(buildProxyOutbound(server, settings, useFragment, usePlainRelay))
+            if (usePlainRelay) {
+                add(buildPlainRelayOutbound(server))
+            }
             if (useFragment) {
                 add(JsonObject().apply {
                     addProperty("tag", "fragment")
@@ -226,19 +230,83 @@ object XrayConfigBuilder {
      * Minimal Xray JSON for Libv2ray.measureOutboundDelay(config, url).
      */
     fun buildDelayProbeConfig(server: ServerConfig, settings: AppSettings): String {
+        val usePlainRelay = needsPlainRelay(server)
         val root = JsonObject()
         root.add("log", JsonObject().apply {
             addProperty("loglevel", "none")
         })
         root.add("outbounds", JsonArray().apply {
-            add(buildProxyOutbound(server, settings.copy(enableMux = false, enableFragment = false), useFragment = false))
+            add(
+                buildProxyOutbound(
+                    server,
+                    settings.copy(enableMux = false, enableFragment = false),
+                    useFragment = false,
+                    usePlainRelay = usePlainRelay
+                )
+            )
+            if (usePlainRelay) {
+                add(buildPlainRelayOutbound(server))
+            }
         })
         return gson.toJson(root)
     }
 
+    /**
+     * Xray-core v26.7.11+ prohibits unencrypted VLESS/Trojan outbounds pointing directly to a public IP/domain.
+     * Routing the outbound transport via an internal freedom dialerProxy with redirect preserves exact
+     * protocol/WS/HTTP headers while remaining 100% compatible with Xray-core v26.
+     */
+    internal fun needsPlainRelay(server: ServerConfig): Boolean {
+        val sec = server.security.trim().lowercase().ifBlank { "none" }
+        if (sec != "none") return false
+        if (isPrivateOrLocalAddress(server.address)) return false
+        return when (server.protocol) {
+            ProtocolType.VLESS -> {
+                val enc = server.encryption.trim().lowercase().ifBlank { "none" }
+                enc == "none"
+            }
+            ProtocolType.TROJAN -> true
+            else -> false
+        }
+    }
+
+    private fun buildPlainRelayOutbound(server: ServerConfig): JsonObject {
+        val rawAddr = server.address.trim()
+        val formattedHost = if (rawAddr.contains(':') && !rawAddr.startsWith("[")) "[$rawAddr]" else rawAddr
+        return JsonObject().apply {
+            addProperty("tag", "plain-relay")
+            addProperty("protocol", "freedom")
+            add("settings", JsonObject().apply {
+                addProperty("domainStrategy", "UseIP")
+                addProperty("redirect", "$formattedHost:${server.port}")
+            })
+        }
+    }
+
+    private fun isPrivateOrLocalAddress(rawHost: String): Boolean {
+        val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]")
+        if (host.isBlank() || host == "localhost" || host == "::1" || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".internal")) {
+            return true
+        }
+        val parts = host.split('.')
+        if (parts.size == 4) {
+            val nums = parts.map { it.toIntOrNull() }
+            if (nums.all { it != null && it in 0..255 }) {
+                val a = nums[0]!!
+                val b = nums[1]!!
+                if (a == 10 || a == 127) return true
+                if (a == 192 && b == 168) return true
+                if (a == 172 && b in 16..31) return true
+                if (a == 169 && b == 254) return true
+            }
+        }
+        return false
+    }
+
     private fun canUseFragment(server: ServerConfig, settings: AppSettings): Boolean {
-        if (!settings.enableFragment) return false
-        if (server.security.equals("reality", ignoreCase = true)) return false
+        if (!settings.enableFragment && !server.enableFragmentOverride) return false
+        val sec = server.security.trim().lowercase().ifBlank { "none" }
+        if (sec != "tls") return false
         val net = server.network.lowercase()
         if (net == "kcp" || net == "mkcp" || net == "udp" || net == "hysteria") return false
         return server.protocol == ProtocolType.VLESS ||
@@ -250,7 +318,8 @@ object XrayConfigBuilder {
     private fun buildProxyOutbound(
         server: ServerConfig,
         settings: AppSettings,
-        useFragment: Boolean
+        useFragment: Boolean,
+        usePlainRelay: Boolean = false
     ): JsonObject {
         if (server.protocol == ProtocolType.CUSTOM_JSON && server.rawOutboundJson.isNotBlank()) {
             try {
@@ -268,13 +337,15 @@ object XrayConfigBuilder {
         val outbound = JsonObject()
         outbound.addProperty("tag", "proxy")
 
+        val effectiveAddress = if (usePlainRelay) "127.0.0.1" else server.address
+
         when (server.protocol) {
             ProtocolType.VLESS -> {
                 outbound.addProperty("protocol", "vless")
                 outbound.add("settings", JsonObject().apply {
                     add("vnext", JsonArray().apply {
                         add(JsonObject().apply {
-                            addProperty("address", server.address)
+                            addProperty("address", effectiveAddress)
                             addProperty("port", server.port)
                             add("users", JsonArray().apply {
                                 add(JsonObject().apply {
@@ -289,7 +360,7 @@ object XrayConfigBuilder {
                         })
                     })
                 })
-                outbound.add("streamSettings", buildStreamSettings(server, useFragment))
+                outbound.add("streamSettings", buildStreamSettings(server, useFragment, usePlainRelay))
             }
 
             ProtocolType.VMESS -> {
@@ -310,7 +381,7 @@ object XrayConfigBuilder {
                         })
                     })
                 })
-                outbound.add("streamSettings", buildStreamSettings(server, useFragment))
+                outbound.add("streamSettings", buildStreamSettings(server, useFragment, false))
             }
 
             ProtocolType.TROJAN -> {
@@ -318,14 +389,14 @@ object XrayConfigBuilder {
                 outbound.add("settings", JsonObject().apply {
                     add("servers", JsonArray().apply {
                         add(JsonObject().apply {
-                            addProperty("address", server.address)
+                            addProperty("address", effectiveAddress)
                             addProperty("port", server.port)
                             addProperty("password", server.uuid)
                             addProperty("level", 8)
                         })
                     })
                 })
-                outbound.add("streamSettings", buildStreamSettings(server, useFragment))
+                outbound.add("streamSettings", buildStreamSettings(server, useFragment, usePlainRelay))
             }
 
             ProtocolType.SHADOWSOCKS -> {
@@ -518,7 +589,11 @@ object XrayConfigBuilder {
         }
     }
 
-    private fun buildStreamSettings(server: ServerConfig, useFragment: Boolean): JsonObject {
+    private fun buildStreamSettings(
+        server: ServerConfig,
+        useFragment: Boolean,
+        usePlainRelay: Boolean = false
+    ): JsonObject {
         val stream = JsonObject()
         val net = when (val raw = server.network.lowercase().ifBlank { "tcp" }) {
             "raw" -> "tcp"
@@ -526,6 +601,7 @@ object XrayConfigBuilder {
             "mkcp" -> "kcp"
             else -> raw
         }
+        val effectiveHost = server.host.trim().ifBlank { if (usePlainRelay) server.address.trim() else "" }
         stream.addProperty("network", net)
         stream.addProperty("security", server.security.lowercase().ifBlank { "none" })
 
@@ -597,11 +673,8 @@ object XrayConfigBuilder {
             "ws" -> {
                 stream.add("wsSettings", JsonObject().apply {
                     addProperty("path", server.path.ifBlank { "/" })
-                    if (server.host.isNotBlank()) {
-                        addProperty("host", server.host)
-                        add("headers", JsonObject().apply {
-                            addProperty("Host", server.host)
-                        })
+                    if (effectiveHost.isNotBlank()) {
+                        addProperty("host", effectiveHost)
                     }
                 })
             }
@@ -609,8 +682,8 @@ object XrayConfigBuilder {
             "httpupgrade" -> {
                 stream.add("httpupgradeSettings", JsonObject().apply {
                     addProperty("path", server.path.ifBlank { "/" })
-                    if (server.host.isNotBlank()) {
-                        addProperty("host", server.host)
+                    if (effectiveHost.isNotBlank()) {
+                        addProperty("host", effectiveHost)
                     }
                 })
             }
@@ -619,8 +692,8 @@ object XrayConfigBuilder {
                 stream.add("xhttpSettings", JsonObject().apply {
                     addProperty("path", server.path.ifBlank { "/" })
                     addProperty("mode", server.xhttpMode.ifBlank { "auto" })
-                    if (server.host.isNotBlank()) {
-                        addProperty("host", server.host)
+                    if (effectiveHost.isNotBlank()) {
+                        addProperty("host", effectiveHost)
                     }
                     if (server.xhttpExtra.isNotBlank()) {
                         try {
@@ -664,11 +737,23 @@ object XrayConfigBuilder {
             }
         }
 
+        if (server.finalMaskJson.isNotBlank()) {
+            try {
+                val parsedMask = JsonParser.parseString(server.finalMaskJson)
+                if (parsedMask.isJsonObject) {
+                    stream.add("finalmask", parsedMask.asJsonObject)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
         // Keep carrier NAT mappings alive on long multi-hour sessions for TCP-based transports
         val isTcpTransport = net != "kcp" && net != "mkcp" && net != "hysteria" && net != "udp"
-        if (isTcpTransport || useFragment) {
+        if (isTcpTransport || useFragment || usePlainRelay) {
             stream.add("sockopt", JsonObject().apply {
-                if (useFragment) {
+                if (usePlainRelay) {
+                    addProperty("dialerProxy", "plain-relay")
+                } else if (useFragment) {
                     addProperty("dialerProxy", "fragment")
                 }
                 if (isTcpTransport) {

@@ -102,7 +102,7 @@
         <div class="sidebar-footer">
           <div id="adminBadge" class="admin-pill hidden">دسترسی مدیر فعال · TUN آماده</div>
           <div class="version-line">
-            <span id="appVersionLabel">v3.2.0</span>
+            <span id="appVersionLabel">v3.3.0</span>
             <span>·</span>
             <span id="xrayVersionLabel">Xray-core</span>
           </div>
@@ -492,6 +492,307 @@
       <input id="renameSubInput" type="text" class="text-input" placeholder="نام جدید اشتراک" />
       <div class="modal-actions">
         <button id="renameConfirmBtn" type="button" class="btn btn-primary btn-sm">ذخیره</button>
+        <button type="submit" class="btn btn-outline btn-sm">انصراف</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Config Editor Modal (V2Box-style) -->
+  <dialog id="configEditorDialog" class="modal-dialog modal-dialog-lg">
+    <form method="dialog" class="modal-box config-editor-box">
+      <div class="editor-head">
+        <div>
+          <h3>ویرایش کانفیگ</h3>
+          <p class="muted small-label">ویرایش کامل پارامترهای اتصال و هسته Xray</p>
+        </div>
+        <span id="cfgEditProtoBadge" class="chip chip-cyan">VLESS</span>
+      </div>
+
+      <div class="editor-scroll">
+        <div class="editor-section">
+          <div class="editor-section-title">مشخصات اصلی سرور</div>
+          <label class="field-group">
+            <span>ملاحظات (نام نمایشی)</span>
+            <input id="cfgName" type="text" class="text-input" />
+          </label>
+
+          <div id="cfgJsonSection" class="hidden">
+            <label class="field-group">
+              <span>ساختار خام Xray Outbound JSON</span>
+              <textarea id="cfgRawJson" class="text-area mono-input" dir="ltr" rows="10"></textarea>
+            </label>
+          </div>
+
+          <div id="cfgStandardSection">
+            <div class="editor-grid-2">
+              <label class="field-group">
+                <span>نشانی (Address)</span>
+                <input id="cfgAddress" type="text" class="text-input" dir="ltr" />
+              </label>
+              <label class="field-group">
+                <span>پورت (Port)</span>
+                <input id="cfgPort" type="number" min="1" max="65535" class="text-input" dir="ltr" />
+              </label>
+            </div>
+
+            <label id="cfgUsernameWrap" class="field-group hidden">
+              <span>نام کاربری (Username)</span>
+              <input id="cfgUsername" type="text" class="text-input" dir="ltr" />
+            </label>
+
+            <label class="field-group">
+              <span id="cfgUuidLabel">شناسه (UUID)</span>
+              <input id="cfgUuid" type="text" class="text-input" dir="ltr" />
+            </label>
+
+            <div id="cfgVlessAuthWrap" class="editor-grid-2 hidden">
+              <label class="field-group">
+                <span>جریان (Flow)</span>
+                <select id="cfgFlow" class="select-input" dir="ltr">
+                  <option value="">--- (بدون جریان)</option>
+                  <option value="xtls-rprx-vision">xtls-rprx-vision</option>
+                  <option value="xtls-rprx-vision-udp443">xtls-rprx-vision-udp443</option>
+                </select>
+              </label>
+              <label class="field-group">
+                <span>رمزنگاری (Encryption)</span>
+                <input id="cfgEncryption" type="text" class="text-input" dir="ltr" placeholder="none" />
+              </label>
+            </div>
+
+            <div id="cfgVmessAuthWrap" class="editor-grid-2 hidden">
+              <label class="field-group">
+                <span>AlterId</span>
+                <input id="cfgAlterId" type="number" min="0" class="text-input" dir="ltr" />
+              </label>
+              <label class="field-group">
+                <span>رمزنگاری (Security)</span>
+                <select id="cfgVmessSec" class="select-input" dir="ltr">
+                  <option value="auto">auto</option>
+                  <option value="aes-128-gcm">aes-128-gcm</option>
+                  <option value="chacha20-poly1305">chacha20-poly1305</option>
+                  <option value="none">none</option>
+                  <option value="zero">zero</option>
+                </select>
+              </label>
+            </div>
+
+            <label id="cfgSsMethodWrap" class="field-group hidden">
+              <span>روش رمزنگاری (Method)</span>
+              <select id="cfgSsMethod" class="select-input" dir="ltr">
+                <option value="chacha20-ietf-poly1305">chacha20-ietf-poly1305</option>
+                <option value="aes-256-gcm">aes-256-gcm</option>
+                <option value="aes-128-gcm">aes-128-gcm</option>
+                <option value="2022-blake3-aes-128-gcm">2022-blake3-aes-128-gcm</option>
+                <option value="2022-blake3-aes-256-gcm">2022-blake3-aes-256-gcm</option>
+                <option value="2022-blake3-chacha20-poly1305">2022-blake3-chacha20-poly1305</option>
+                <option value="none">none</option>
+              </select>
+            </label>
+
+            <div id="cfgHy2Wrap" class="hidden">
+              <div class="editor-grid-2">
+                <label class="field-group">
+                  <span>Obfs</span>
+                  <select id="cfgHy2Obfs" class="select-input" dir="ltr">
+                    <option value="">--- (خاموش)</option>
+                    <option value="salamander">salamander</option>
+                  </select>
+                </label>
+                <label class="field-group">
+                  <span>رمز Salamander</span>
+                  <input id="cfgHy2ObfsPass" type="text" class="text-input" dir="ltr" />
+                </label>
+              </div>
+              <label class="field-group">
+                <span>Pin SHA256 (اختیاری)</span>
+                <input id="cfgHy2Pin" type="text" class="text-input" dir="ltr" />
+              </label>
+            </div>
+
+            <div id="cfgWgWrap" class="hidden">
+              <label class="field-group">
+                <span>کلید عمومی سرور (Peer Public Key)</span>
+                <input id="cfgWgPub" type="text" class="text-input" dir="ltr" />
+              </label>
+              <label class="field-group">
+                <span>Pre-Shared Key (اختیاری)</span>
+                <input id="cfgWgPsk" type="text" class="text-input" dir="ltr" />
+              </label>
+              <div class="editor-grid-2">
+                <label class="field-group">
+                  <span>آدرس محلی (Local Address)</span>
+                  <input id="cfgWgAddr" type="text" class="text-input" dir="ltr" placeholder="172.16.0.2/32" />
+                </label>
+                <label class="field-group">
+                  <span>Reserved</span>
+                  <input id="cfgWgReserved" type="text" class="text-input" dir="ltr" placeholder="1,2,3" />
+                </label>
+              </div>
+              <div class="editor-grid-2">
+                <label class="field-group">
+                  <span>MTU</span>
+                  <input id="cfgWgMtu" type="number" class="text-input" dir="ltr" />
+                </label>
+                <label class="field-group">
+                  <span>KeepAlive</span>
+                  <input id="cfgWgKeepAlive" type="number" class="text-input" dir="ltr" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cfgTransportSection" class="editor-section">
+          <div class="editor-section-title">انتقال (Transport)</div>
+          <div class="editor-grid-2">
+            <label class="field-group">
+              <span>شبکه (Network)</span>
+              <select id="cfgNetwork" class="select-input" dir="ltr">
+                <option value="tcp">tcp</option>
+                <option value="ws">ws</option>
+                <option value="grpc">grpc</option>
+                <option value="httpupgrade">httpupgrade</option>
+                <option value="xhttp">xhttp</option>
+                <option value="h2">h2</option>
+                <option value="kcp">kcp</option>
+              </select>
+            </label>
+            <label id="cfgHeaderTypeWrap" class="field-group">
+              <span>نوع header</span>
+              <select id="cfgHeaderType" class="select-input" dir="ltr">
+                <option value="none">---</option>
+                <option value="http">http</option>
+                <option value="srtp">srtp</option>
+                <option value="utp">utp</option>
+                <option value="wechat-video">wechat-video</option>
+                <option value="dtls">dtls</option>
+                <option value="wireguard">wireguard</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="editor-grid-2">
+            <label id="cfgHostWrap" class="field-group">
+              <span id="cfgHostLabel">ws host</span>
+              <input id="cfgHost" type="text" class="text-input" dir="ltr" />
+            </label>
+            <label id="cfgPathWrap" class="field-group">
+              <span id="cfgPathLabel">ws path</span>
+              <input id="cfgPath" type="text" class="text-input" dir="ltr" placeholder="/" />
+            </label>
+          </div>
+
+          <div id="cfgGrpcWrap" class="editor-grid-2 hidden">
+            <label class="field-group">
+              <span>Service Name</span>
+              <input id="cfgServiceName" type="text" class="text-input" dir="ltr" />
+            </label>
+            <label class="field-group">
+              <span>حالت gRPC</span>
+              <select id="cfgGrpcMode" class="select-input" dir="ltr">
+                <option value="gun">gun</option>
+                <option value="multi">multi</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="cfgXhttpWrap" class="hidden">
+            <label class="field-group">
+              <span>xhttp mode</span>
+              <select id="cfgXhttpMode" class="select-input" dir="ltr">
+                <option value="auto">auto</option>
+                <option value="packet-up">packet-up</option>
+                <option value="stream-up">stream-up</option>
+                <option value="stream-one">stream-one</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>xhttp extra JSON (اختیاری)</span>
+              <textarea id="cfgXhttpExtra" class="text-area mono-input" dir="ltr" rows="2"></textarea>
+            </label>
+          </div>
+
+          <label class="field-group">
+            <span>finalMask raw JSON (اختیاری · { FinalMaskObject })</span>
+            <textarea id="cfgFinalMask" class="text-area mono-input" dir="ltr" rows="2" placeholder='{"tcp": []}'></textarea>
+          </label>
+        </div>
+
+        <div id="cfgSecuritySection" class="editor-section">
+          <div class="editor-section-title">امنیت و TLS</div>
+          <div class="editor-grid-2">
+            <label id="cfgSecSelectWrap" class="field-group">
+              <span>TLS / امنیت</span>
+              <select id="cfgSecurity" class="select-input" dir="ltr">
+                <option value="none">--- (خاموش)</option>
+                <option value="tls">tls</option>
+                <option value="reality">reality</option>
+              </select>
+            </label>
+            <label id="cfgFpWrap" class="field-group">
+              <span>Fingerprint (uTLS)</span>
+              <select id="cfgFingerprint" class="select-input" dir="ltr">
+                <option value="">---</option>
+                <option value="chrome">chrome</option>
+                <option value="firefox">firefox</option>
+                <option value="safari">safari</option>
+                <option value="ios">ios</option>
+                <option value="android">android</option>
+                <option value="edge">edge</option>
+                <option value="random">random</option>
+                <option value="randomized">randomized</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="cfgTlsFieldsWrap" class="editor-grid-2">
+            <label class="field-group">
+              <span>SNI (Server Name)</span>
+              <input id="cfgSni" type="text" class="text-input" dir="ltr" />
+            </label>
+            <label id="cfgAlpnWrap" class="field-group">
+              <span>ALPN</span>
+              <input id="cfgAlpn" type="text" class="text-input" dir="ltr" placeholder="h2,http/1.1" />
+            </label>
+          </div>
+
+          <label id="cfgEchWrap" class="field-group hidden">
+            <span>ECH Config List (اختیاری)</span>
+            <input id="cfgEch" type="text" class="text-input" dir="ltr" />
+          </label>
+
+          <div id="cfgRealityWrap" class="hidden">
+            <label class="field-group">
+              <span>Public Key (pbk)</span>
+              <input id="cfgRealityPbk" type="text" class="text-input" dir="ltr" />
+            </label>
+            <div class="editor-grid-2">
+              <label class="field-group">
+                <span>Short ID (sid)</span>
+                <input id="cfgRealitySid" type="text" class="text-input" dir="ltr" />
+              </label>
+              <label class="field-group">
+                <span>SpiderX (spx)</span>
+                <input id="cfgRealitySpx" type="text" class="text-input" dir="ltr" placeholder="/" />
+              </label>
+            </div>
+          </div>
+
+          <div id="cfgFragmentRow" class="setting-row" style="padding: 6px 0 0;">
+            <div>
+              <strong>Fragment</strong>
+              <p class="muted small-label">تکه‌تکه کردن بسته اولیه TLS برای همین کانفیگ</p>
+            </div>
+            <input type="checkbox" id="cfgFragmentToggle" class="toggle-check" />
+          </div>
+        </div>
+
+        <div id="cfgEditorError" class="editor-error hidden"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="cfgSaveBtn" type="button" class="btn btn-primary btn-sm">ذخیره تغییرات</button>
         <button type="submit" class="btn btn-outline btn-sm">انصراف</button>
       </div>
     </form>

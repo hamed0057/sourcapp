@@ -204,6 +204,8 @@ function baseServer(overrides) {
     hysteriaObfsPassword: '',
     hysteriaPinSha256: '',
     rawOutboundJson: '',
+    finalMaskJson: '',
+    enableFragmentOverride: false,
     ...overrides
   };
 }
@@ -1163,6 +1165,7 @@ module.exports = {
   STANDALONE_SUB_ID,
   detectCountry,
   countryByCode,
+  buildSecuritySummary,
   normalizeSubscriptionUrl,
   parseImportInput,
   parseSubscriptionBody,

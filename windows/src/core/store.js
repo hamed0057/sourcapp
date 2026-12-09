@@ -8,6 +8,8 @@ const tls = require('tls');
 const crypto = require('crypto');
 const {
   STANDALONE_SUB_ID,
+  detectCountry,
+  buildSecuritySummary,
   normalizeSubscriptionUrl,
   parseImportInput,
   parseSubscriptionBody,
@@ -200,6 +202,55 @@ class AppStore {
       this.state.selectedServerId = this.state.servers[0]?.id || null;
     }
     this.save();
+  }
+
+  updateServer(edited) {
+    if (!edited || !edited.id) return null;
+    const idx = this.state.servers.findIndex((s) => s.id === edited.id);
+    if (idx < 0) return null;
+    const prev = this.state.servers[idx];
+    const cleanAddr = String(edited.address ?? prev.address ?? '').trim();
+    const cleanPort = Math.min(65535, Math.max(1, parseInt(edited.port, 10) || prev.port || 443));
+    const cleanName = String(edited.name ?? prev.name ?? '').trim() || `${cleanAddr}:${cleanPort}`;
+    const cleanNet = String(edited.network ?? prev.network ?? 'tcp').trim().toLowerCase() || 'tcp';
+    const cleanSec = String(edited.security ?? prev.security ?? 'none').trim().toLowerCase() || 'none';
+    const cleanHeader = String(edited.headerType ?? prev.headerType ?? 'none').trim().toLowerCase() || 'none';
+    const c = detectCountry(cleanName, cleanAddr);
+
+    let summary = buildSecuritySummary(cleanNet, cleanSec, cleanHeader);
+    if (prev.protocol === 'Hysteria2') {
+      summary = String(edited.hysteriaObfsType || '').toLowerCase() === 'salamander' ? 'QUIC · Salamander' : 'QUIC · TLS';
+    } else if (prev.protocol === 'WireGuard') {
+      summary = 'UDP · WG';
+    } else if (prev.protocol === 'SOCKS5') {
+      summary = 'SOCKS5';
+    } else if (prev.protocol === 'HTTP') {
+      summary = cleanSec === 'tls' ? 'HTTPS' : 'HTTP';
+    } else if (prev.protocol === 'Xray JSON') {
+      summary = prev.securitySummary || 'JSON';
+    }
+
+    const updated = {
+      ...prev,
+      ...edited,
+      id: prev.id,
+      subscriptionId: prev.subscriptionId,
+      protocol: prev.protocol,
+      name: cleanName,
+      address: cleanAddr,
+      port: cleanPort,
+      network: cleanNet,
+      security: cleanSec,
+      headerType: cleanHeader,
+      countryCode: c.code,
+      countryNameFa: c.nameFa,
+      flagEmoji: c.flag,
+      securitySummary: summary,
+      lastPingMs: null
+    };
+    this.state.servers[idx] = updated;
+    this.save();
+    return updated;
   }
 
   deleteServer(serverId) {

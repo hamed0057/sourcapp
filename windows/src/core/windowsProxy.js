@@ -1,6 +1,7 @@
 'use strict';
 
-const { execFile, execFileSync, spawn } = require('child_process');
+const path = require('path');
+const { execFile, execFileSync } = require('child_process');
 
 const REG_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
 const PROXY_OVERRIDE =
@@ -72,23 +73,32 @@ async function isRunningAsAdmin() {
 }
 
 function relaunchAsAdmin(exePath, extraArgs = []) {
-  if (process.platform !== 'win32') return false;
-  const escapedExe = String(exePath).replace(/'/g, "''");
-  const argList =
+  if (process.platform !== 'win32') return Promise.resolve({ ok: false, error: 'unsupported-platform' });
+  const targetExe = String(exePath || '').trim();
+  if (!targetExe) return Promise.resolve({ ok: false, error: 'missing-exe' });
+  const workDir = path.dirname(targetExe);
+  const esc = (s) => String(s).replace(/'/g, "''");
+  const argPart =
     extraArgs.length > 0
-      ? ` -ArgumentList '${extraArgs.map((a) => String(a).replace(/'/g, "''")).join("','")}'`
+      ? ` -ArgumentList @(${extraArgs.map((a) => `'${esc(a)}'`).join(',')})`
       : '';
-  const ps = `Start-Process -FilePath '${escapedExe}'${argList} -Verb RunAs`;
-  try {
-    spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true
-    }).unref();
-    return true;
-  } catch {
-    return false;
-  }
+  // UTF-16LE Base64 -EncodedCommand prevents OEM codepage mangling on Persian/Unicode paths and spaces
+  const psScript = `$ErrorActionPreference = 'Stop'; Start-Process -FilePath '${esc(targetExe)}' -WorkingDirectory '${esc(workDir)}'${argPart} -Verb RunAs`;
+  const encoded = Buffer.from(psScript, 'utf16le').toString('base64');
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+      { windowsHide: true, timeout: 60000 },
+      (err, _stdout, stderr) => {
+        if (err) {
+          resolve({ ok: false, error: String(stderr || err.message || 'uac-failed').trim() });
+        } else {
+          resolve({ ok: true });
+        }
+      }
+    );
+  });
 }
 
 async function regQueryValue(valueName) {

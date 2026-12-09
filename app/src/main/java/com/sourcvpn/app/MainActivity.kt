@@ -55,6 +55,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.sourcvpn.app.ui.scanner.PortraitCaptureActivity
 import com.sourcvpn.app.ui.screens.ApnGuideScreen
+import com.sourcvpn.app.ui.screens.ConfigEditorScreen
 import com.sourcvpn.app.ui.screens.DiagnosticsScreen
 import com.sourcvpn.app.ui.screens.DirectDomainsScreen
 import com.sourcvpn.app.ui.screens.HomeScreen
@@ -80,6 +81,8 @@ private object ExtraRoutes {
     const val APN_GUIDE = "apn_guide"
     const val PER_APP_VPN = "per_app_vpn"
     const val DIRECT_DOMAINS = "direct_domains"
+    const val CONFIG_EDITOR = "config_editor/{serverId}"
+    fun configEditor(serverId: String) = "config_editor/$serverId"
 }
 
 class MainActivity : ComponentActivity() {
@@ -331,6 +334,7 @@ private fun SourcVpnAppRoot(
                     onRenameSubscription = { id, name -> viewModel.renameSubscription(id, name) },
                     onSetStaticIp = { id, enabled -> viewModel.setSubscriptionStaticIp(id, enabled) },
                     onDeleteSubscription = { viewModel.deleteSubscription(it) },
+                    onEditServer = { srv -> navController.navigate(ExtraRoutes.configEditor(srv.id)) },
                     onDeleteServer = { viewModel.deleteServer(it) },
                     onCopyToast = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                 )
@@ -416,6 +420,23 @@ private fun SourcVpnAppRoot(
                     onToast = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                     onBack = { navController.popBackStack() }
                 )
+            }
+
+            composable(ExtraRoutes.CONFIG_EDITOR) { backStackEntry ->
+                val serverId = backStackEntry.arguments?.getString("serverId")
+                val targetServer = uiState.persisted.servers.firstOrNull { it.id == serverId }
+                if (targetServer != null) {
+                    ConfigEditorScreen(
+                        server = targetServer,
+                        onSave = { edited ->
+                            viewModel.updateServerConfig(edited)
+                            navController.popBackStack()
+                        },
+                        onBack = { navController.popBackStack() }
+                    )
+                } else {
+                    LaunchedEffect(Unit) { navController.popBackStack() }
+                }
             }
         }
     }

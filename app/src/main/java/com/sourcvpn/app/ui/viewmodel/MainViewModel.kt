@@ -281,6 +281,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateServerConfig(edited: ServerConfig) {
+        viewModelScope.launch {
+            repo.updateServer(edited)
+            val status = VpnStateHolder.status.value
+            if (status.isActiveOrBusy && status.activeServerId == edited.id) {
+                SourcVpnService.startConnect(getApplication(), edited.id)
+                emitMessage("تغییرات ذخیره شد؛ در حال اتصال مجدد به «${edited.name}»...")
+            } else {
+                emitMessage("تغییرات کانفیگ «${edited.name}» ذخیره شد.")
+            }
+        }
+    }
+
     fun deleteServer(serverId: String) {
         viewModelScope.launch {
             if (VpnStateHolder.status.value.activeServerId == serverId) {

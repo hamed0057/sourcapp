@@ -60,7 +60,9 @@ data class ServerConfig(
     val hysteriaObfsType: String = "",
     val hysteriaObfsPassword: String = "",
     val hysteriaPinSha256: String = "",
-    val rawOutboundJson: String = ""
+    val rawOutboundJson: String = "",
+    val finalMaskJson: String = "",
+    val enableFragmentOverride: Boolean = false
 )
 
 data class SubscriptionGroup(

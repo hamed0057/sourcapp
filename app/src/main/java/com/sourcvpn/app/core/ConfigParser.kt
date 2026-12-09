@@ -1179,7 +1179,7 @@ object ConfigParser {
         return "" to 443
     }
 
-    private fun buildSecuritySummary(network: String, security: String, headerType: String): String {
+    fun buildSecuritySummary(network: String, security: String, headerType: String): String {
         val parts = mutableListOf<String>()
         when (network.lowercase()) {
             "ws" -> parts.add("WS")

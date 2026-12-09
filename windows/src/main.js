@@ -21,7 +21,20 @@ const { runDiagnostics } = require('./core/diagnostics');
 const directBypass = require('./core/directBypass');
 const windowsProxy = require('./core/windowsProxy');
 
-const gotLock = app.requestSingleInstanceLock();
+let gotLock = app.requestSingleInstanceLock();
+if (!gotLock && process.argv.includes('--auto-connect-tun')) {
+  // Retry briefly while the previous non-elevated instance releases its lock during UAC relaunch
+  try {
+    const sab = new SharedArrayBuffer(4);
+    const i32 = new Int32Array(sab);
+    for (let i = 0; i < 20 && !gotLock; i++) {
+      Atomics.wait(i32, 0, 0, 150);
+      gotLock = app.requestSingleInstanceLock();
+    }
+  } catch {
+    // fallback if SharedArrayBuffer is unavailable
+  }
+}
 if (!gotLock) {
   app.quit();
   process.exit(0);
@@ -269,7 +282,11 @@ app.whenReady().then(async () => {
   if (initLink) {
     setTimeout(() => handleDeepLink(initLink), 800);
   }
-  if (process.argv.includes('--auto-connect-tun') && isAdmin) {
+  const pendingAutoTun = Boolean(store.getState().settings.pendingAutoConnectTun);
+  if (pendingAutoTun) {
+    store.updateSettings({ pendingAutoConnectTun: false });
+  }
+  if ((process.argv.includes('--auto-connect-tun') || pendingAutoTun) && isAdmin) {
     setTimeout(() => {
       store.updateSettings({ connectionMode: 'tun' });
       sendToRenderer('state-updated', store.getState());
@@ -346,16 +363,35 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('relaunch-admin-tun', async () => {
-    store.updateSettings({ connectionMode: 'tun' });
+    store.updateSettings({ connectionMode: 'tun', pendingAutoConnectTun: true });
     await xrayManager.disconnect();
-    const exePath = app.isPackaged ? process.execPath : process.execPath;
-    const args = app.isPackaged ? ['--auto-connect-tun'] : [path.join(__dirname, '..'), '--auto-connect-tun'];
-    const ok = windowsProxy.relaunchAsAdmin(exePath, args);
-    if (ok) {
+    // Use PORTABLE_EXECUTABLE_FILE when running Portable build so UAC launches the permanent .exe, never %TEMP%
+    const exePath =
+      (app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE) ||
+      process.execPath;
+    const args = app.isPackaged
+      ? ['--auto-connect-tun']
+      : [path.join(__dirname, '..'), '--auto-connect-tun'];
+
+    // Release single-instance lock BEFORE elevating so the new admin instance opens immediately without colliding
+    app.releaseSingleInstanceLock();
+    const res = await windowsProxy.relaunchAsAdmin(exePath, args);
+    if (res && res.ok) {
       isQuitting = true;
-      setTimeout(() => app.quit(), 300);
+      setTimeout(() => {
+        app.quit();
+        setTimeout(() => app.exit(0), 600);
+      }, 250);
+      return { ok: true };
     }
-    return { ok };
+
+    // UAC cancelled or failed: stay open cleanly and restore lock
+    app.requestSingleInstanceLock();
+    store.updateSettings({ pendingAutoConnectTun: false });
+    return {
+      ok: false,
+      messageFa: 'اجرای با دسترسی مدیر لغو شد. برای فعال‌سازی TUN، پنجره تایید ویندوز (UAC) را تایید کنید.'
+    };
   });
 
   ipcMain.handle('import-clipboard', async () => {
@@ -425,6 +461,20 @@ function registerIpcHandlers() {
     store.deleteSubscription(subId);
     sendToRenderer('state-updated', store.getState());
     return { ok: true, messageFa: 'اشتراک حذف شد.' };
+  });
+
+  ipcMain.handle('update-server', async (_e, serverObj) => {
+    const updated = store.updateServer(serverObj);
+    if (!updated) return { ok: false, messageFa: 'سرور مورد نظر یافت نشد.' };
+    sendToRenderer('state-updated', store.getState());
+    const wasActive =
+      xrayManager.status.activeServerId === updated.id &&
+      ['CONNECTED_VERIFIED', 'CONNECTED_NO_TRAFFIC', 'CONNECTING', 'VERIFYING_TRAFFIC'].includes(xrayManager.status.state);
+    if (wasActive) {
+      await xrayManager.connect(updated.id);
+      return { ok: true, messageFa: `تغییرات ذخیره شد؛ در حال اتصال مجدد به «${updated.name}»...` };
+    }
+    return { ok: true, messageFa: `تغییرات کانفیگ «${updated.name}» ذخیره شد.` };
   });
 
   ipcMain.handle('delete-server', async (_e, serverId) => {

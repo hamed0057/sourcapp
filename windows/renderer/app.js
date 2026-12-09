@@ -91,6 +91,99 @@ function formatDuration(ms) {
   return toFa(`${h}:${m}:${s}`);
 }
 
+// --- Crisp Inline SVG Country Flags (Windows Segoe UI Emoji omits regional-indicator country flags) ---
+const FLAG_SVG_BODY = {
+  DE: '<rect width="24" height="5.34" fill="#111"/><rect y="5.33" width="24" height="5.34" fill="#DD0000"/><rect y="10.66" width="24" height="5.34" fill="#FFCE00"/>',
+  NL: '<rect width="24" height="5.34" fill="#AE1C28"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#21468B"/>',
+  CH: '<rect width="24" height="16" fill="#D52B1E"/><rect x="10" y="3" width="4" height="10" fill="#FFF"/><rect x="7" y="6" width="10" height="4" fill="#FFF"/>',
+  FR: '<rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="#FFF"/><rect x="16" width="8" height="16" fill="#ED2939"/>',
+  IT: '<rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#FFF"/><rect x="16" width="8" height="16" fill="#CE2B37"/>',
+  IE: '<rect width="8" height="16" fill="#169B62"/><rect x="8" width="8" height="16" fill="#FFF"/><rect x="16" width="8" height="16" fill="#FF883E"/>',
+  BE: '<rect width="8" height="16" fill="#111"/><rect x="8" width="8" height="16" fill="#FDDA24"/><rect x="16" width="8" height="16" fill="#EF3340"/>',
+  RO: '<rect width="8" height="16" fill="#002B7F"/><rect x="8" width="8" height="16" fill="#FCD116"/><rect x="16" width="8" height="16" fill="#CE1126"/>',
+  AT: '<rect width="24" height="5.34" fill="#ED2939"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#ED2939"/>',
+  PL: '<rect width="24" height="8" fill="#FFF"/><rect y="8" width="24" height="8" fill="#DC143C"/>',
+  RU: '<rect width="24" height="5.34" fill="#FFF"/><rect y="5.33" width="24" height="5.34" fill="#0039A6"/><rect y="10.66" width="24" height="5.34" fill="#D52B1E"/>',
+  UA: '<rect width="24" height="8" fill="#005BBB"/><rect y="8" width="24" height="8" fill="#FFD500"/>',
+  LU: '<rect width="24" height="5.34" fill="#EA141D"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#51ADDA"/>',
+  HU: '<rect width="24" height="5.34" fill="#CE2939"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#477050"/>',
+  BG: '<rect width="24" height="5.34" fill="#FFF"/><rect y="5.33" width="24" height="5.34" fill="#00966E"/><rect y="10.66" width="24" height="5.34" fill="#D62612"/>',
+  EE: '<rect width="24" height="5.34" fill="#0072CE"/><rect y="5.33" width="24" height="5.34" fill="#111"/><rect y="10.66" width="24" height="5.34" fill="#FFF"/>',
+  LV: '<rect width="24" height="16" fill="#9E3039"/><rect y="6.4" width="24" height="3.2" fill="#FFF"/>',
+  LT: '<rect width="24" height="5.34" fill="#FDB913"/><rect y="5.33" width="24" height="5.34" fill="#006A44"/><rect y="10.66" width="24" height="5.34" fill="#C1272D"/>',
+  ES: '<rect width="24" height="16" fill="#AA151B"/><rect y="4" width="24" height="8" fill="#F1BF00"/>',
+  IR: '<rect width="24" height="5.34" fill="#239F40"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#DA0000"/><circle cx="12" cy="8" r="1.5" fill="#DA0000"/>',
+  FI: '<rect width="24" height="16" fill="#FFF"/><rect x="7" width="3.5" height="16" fill="#003580"/><rect y="6.25" width="24" height="3.5" fill="#003580"/>',
+  SE: '<rect width="24" height="16" fill="#006AA7"/><rect x="7" width="3.2" height="16" fill="#FECC00"/><rect y="6.4" width="24" height="3.2" fill="#FECC00"/>',
+  NO: '<rect width="24" height="16" fill="#BA0C2F"/><rect x="6.5" width="4" height="16" fill="#FFF"/><rect y="6" width="24" height="4" fill="#FFF"/><rect x="7.5" width="2" height="16" fill="#00205B"/><rect y="7" width="24" height="2" fill="#00205B"/>',
+  DK: '<rect width="24" height="16" fill="#C8102E"/><rect x="7" width="3" height="16" fill="#FFF"/><rect y="6.5" width="24" height="3" fill="#FFF"/>',
+  TR: '<rect width="24" height="16" fill="#E30A17"/><circle cx="9.8" cy="8" r="3.6" fill="#FFF"/><circle cx="10.9" cy="8" r="2.9" fill="#E30A17"/><circle cx="14.5" cy="8" r="1.15" fill="#FFF"/>',
+  AE: '<rect width="24" height="5.34" fill="#00732F"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#111"/><rect width="6.2" height="16" fill="#FF0000"/>',
+  GB: '<rect width="24" height="16" fill="#012169"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#FFF" stroke-width="3"/><path d="M0,0 L24,16 M24,0 L0,16" stroke="#C8102E" stroke-width="1.4"/><rect x="9.5" width="5" height="16" fill="#FFF"/><rect y="5.5" width="24" height="5" fill="#FFF"/><rect x="10.5" width="3" height="16" fill="#C8102E"/><rect y="6.5" width="24" height="3" fill="#C8102E"/>',
+  US: '<rect width="24" height="16" fill="#FFF"/><rect width="24" height="2.3" fill="#B22234"/><rect y="4.6" width="24" height="2.3" fill="#B22234"/><rect y="9.2" width="24" height="2.3" fill="#B22234"/><rect y="13.7" width="24" height="2.3" fill="#B22234"/><rect width="10.5" height="9.2" fill="#3C3B6E"/>',
+  CA: '<rect width="6" height="16" fill="#FF0000"/><rect x="6" width="12" height="16" fill="#FFF"/><rect x="18" width="6" height="16" fill="#FF0000"/><path d="M12,4 L13.4,7.5 L15.5,7 L14.2,9.5 L15.2,10.5 L12.6,10.5 L12.6,12.5 L11.4,12.5 L11.4,10.5 L8.8,10.5 L9.8,9.5 L8.5,7 L10.6,7.5 Z" fill="#FF0000"/>',
+  JP: '<rect width="24" height="16" fill="#FFF"/><circle cx="12" cy="8" r="4.2" fill="#BC002D"/>',
+  KR: '<rect width="24" height="16" fill="#FFF"/><circle cx="12" cy="8" r="3.8" fill="#CD2E3A"/><path d="M8.2,8 A3.8,3.8 0 0,0 15.8,8 A1.9,1.9 0 0,1 12,8 A1.9,1.9 0 0,0 8.2,8 Z" fill="#0047A0"/>',
+  SG: '<rect width="24" height="8" fill="#ED2939"/><rect y="8" width="24" height="8" fill="#FFF"/><circle cx="6.2" cy="4" r="2.3" fill="#FFF"/><circle cx="7.1" cy="4" r="2" fill="#ED2939"/>',
+  CZ: '<rect width="24" height="8" fill="#FFF"/><rect y="8" width="24" height="8" fill="#D7141A"/><polygon points="0,0 11,8 0,16" fill="#11457E"/>',
+  GR: '<rect width="24" height="16" fill="#0D5EAF"/><rect y="2.6" width="24" height="2.2" fill="#FFF"/><rect y="7" width="24" height="2.2" fill="#FFF"/><rect y="11.4" width="24" height="2.2" fill="#FFF"/><rect width="9" height="9" fill="#0D5EAF"/><rect x="3.5" width="2" height="9" fill="#FFF"/><rect y="3.5" width="9" height="2" fill="#FFF"/>',
+  PT: '<rect width="9.5" height="16" fill="#006600"/><rect x="9.5" width="14.5" height="16" fill="#FF0000"/><circle cx="9.5" cy="8" r="2.6" fill="#FFCC00"/>',
+  IN: '<rect width="24" height="5.34" fill="#FF9933"/><rect y="5.33" width="24" height="5.34" fill="#FFF"/><rect y="10.66" width="24" height="5.34" fill="#138808"/><circle cx="12" cy="8" r="1.8" fill="none" stroke="#000080" stroke-width="0.7"/>',
+  BR: '<rect width="24" height="16" fill="#009B3A"/><polygon points="12,2 21,8 12,14 3,8" fill="#FFDF00"/><circle cx="12" cy="8" r="3" fill="#002776"/>',
+  AU: '<rect width="24" height="16" fill="#00008B"/><rect width="10" height="7" fill="#012169"/><rect x="4" width="2" height="7" fill="#FFF"/><rect y="2.5" width="10" height="2" fill="#FFF"/><rect x="4.5" width="1" height="7" fill="#C8102E"/><rect y="3" width="10" height="1" fill="#C8102E"/><circle cx="17.5" cy="11" r="1.2" fill="#FFF"/><circle cx="19" cy="5.5" r="0.9" fill="#FFF"/>',
+  HK: '<rect width="24" height="16" fill="#DE2910"/><circle cx="12" cy="8" r="3" fill="#FFF"/>',
+  KZ: '<rect width="24" height="16" fill="#00AFCA"/><circle cx="12" cy="8" r="3" fill="#FEC50C"/>'
+};
+
+function createFlagBadgeNode(countryCode, isBox = false) {
+  const code = String(countryCode || '').trim().toUpperCase();
+  const body = FLAG_SVG_BODY[code];
+  if (body) {
+    const span = document.createElement('span');
+    span.className = isBox ? 'flag-box-svg' : 'inline-flag';
+    span.title = code;
+    span.innerHTML = `<svg viewBox="0 0 24 16" aria-hidden="true">${body}</svg>`;
+    return span;
+  }
+  if (isBox && (!code || code === 'UN')) {
+    const span = document.createElement('span');
+    span.className = 'flag-box-svg';
+    span.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13 13 0 0 1 3.6 9 13 13 0 0 1-3.6 9 13 13 0 0 1-3.6-9A13 13 0 0 1 12 3z"/></svg>';
+    return span;
+  }
+  const pill = document.createElement('span');
+  pill.className = 'inline-flag-code';
+  pill.textContent = code && code !== 'UN' ? code : 'GL';
+  return pill;
+}
+
+/**
+ * Safely renders text containing Unicode emojis AND replaces country flag emojis (🇩🇪 🇨🇭 🇳🇱 ...)
+ * with full-color inline SVG flags (since Windows Segoe UI Emoji lacks country flag glyphs).
+ */
+function setRichEmojiText(el, rawText) {
+  if (!el) return;
+  el.textContent = '';
+  const text = String(rawText ?? '');
+  const flagRe = /([\uD83C][\uDDE6-\uDDFF])([\uD83C][\uDDE6-\uDDFF])\uFE0F?/g;
+  let lastIdx = 0;
+  let match;
+  while ((match = flagRe.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      el.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+    }
+    const c1 = match[1].codePointAt(0) - 0x1f1e6 + 65;
+    const c2 = match[2].codePointAt(0) - 0x1f1e6 + 65;
+    const iso = String.fromCharCode(c1, c2);
+    el.appendChild(createFlagBadgeNode(iso, false));
+    lastIdx = flagRe.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    el.appendChild(document.createTextNode(text.slice(lastIdx)));
+  }
+}
+
 // --- App State ---
 let appState = { subscriptions: [], servers: [], selectedServerId: null, settings: {} };
 let vpnStatus = { state: 'DISCONNECTED', statusDetailFa: 'اتصال برقرار نیست' };
@@ -103,12 +196,13 @@ let searchQuery = '';
 let presetQuery = '';
 let refreshingSubIds = new Set();
 let renameTargetSubId = null;
+let editingServer = null;
 let toastTimer = null;
 
 function showToast(msg) {
   if (!msg) return;
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  setRichEmojiText(el, msg);
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
@@ -228,7 +322,13 @@ function renderHome() {
     const locRow = document.getElementById('exitLocRow');
     if (vpnStatus.exitLocationDisplayFa) {
       locRow.classList.remove('hidden');
-      document.getElementById('exitLocVal').textContent = vpnStatus.exitLocationDisplayFa;
+      const locValEl = document.getElementById('exitLocVal');
+      locValEl.textContent = '';
+      if (vpnStatus.exitCountryCode && vpnStatus.exitCountryCode !== 'UN') {
+        locValEl.appendChild(createFlagBadgeNode(vpnStatus.exitCountryCode, false));
+        locValEl.appendChild(document.createTextNode(' '));
+      }
+      locValEl.appendChild(document.createTextNode(vpnStatus.exitLocationDisplayFa));
     } else {
       locRow.classList.add('hidden');
     }
@@ -249,9 +349,10 @@ function renderHome() {
   if (srv) {
     srvCard.classList.remove('hidden');
     emptyCard.classList.add('hidden');
-    document.getElementById('selectedServerFlag').textContent =
-      srv.countryCode && srv.countryCode !== 'UN' ? srv.countryCode : 'GL';
-    document.getElementById('selectedServerName').textContent = srv.name;
+    const flagBox = document.getElementById('selectedServerFlag');
+    flagBox.textContent = '';
+    flagBox.appendChild(createFlagBadgeNode(srv.countryCode, true));
+    setRichEmojiText(document.getElementById('selectedServerName'), srv.name);
     document.getElementById('selectedServerCountry').textContent = srv.countryNameFa || '';
     document.getElementById('selectedServerProto').textContent = `${srv.protocol} · ${srv.securitySummary}`;
     document.getElementById('selectedServerStaticChip').classList.toggle('hidden', !sub?.isStaticIp);
@@ -269,7 +370,7 @@ function renderHome() {
   const subCard = document.getElementById('activeSubCard');
   if (sub && !sub.isStandalone) {
     subCard.classList.remove('hidden');
-    document.getElementById('activeSubName').textContent = sub.name;
+    setRichEmojiText(document.getElementById('activeSubName'), sub.name);
     document.getElementById('activeSubUpdated').textContent = `آخرین به‌روزرسانی: ${formatRelative(sub.lastUpdatedMillis)}`;
     const refreshBtn = document.getElementById('activeSubRefreshBtn');
     const isRef = refreshingSubIds.has(sub.id);
@@ -356,7 +457,7 @@ function renderSubscriptions() {
     headRight.className = 'sub-head-right';
     const titleBox = document.createElement('div');
     const titleStrong = document.createElement('strong');
-    titleStrong.textContent = sub.name;
+    setRichEmojiText(titleStrong, sub.name);
     titleBox.appendChild(titleStrong);
     if (sub.isStaticIp) {
       const chip = document.createElement('span');
@@ -461,13 +562,13 @@ function renderSubscriptions() {
 
         const flag = document.createElement('div');
         flag.className = 'srv-flag';
-        flag.textContent = srv.countryCode && srv.countryCode !== 'UN' ? srv.countryCode : 'GL';
+        flag.appendChild(createFlagBadgeNode(srv.countryCode, true));
 
         const main = document.createElement('div');
         main.className = 'srv-main';
         const nm = document.createElement('div');
         nm.className = 'srv-name ellipsis';
-        nm.textContent = (srv.id === selectedId ? '✓ ' : '') + srv.name;
+        setRichEmojiText(nm, (srv.id === selectedId ? '✓ ' : '') + srv.name);
         const subRow = document.createElement('div');
         subRow.className = 'srv-sub';
         const cn = document.createElement('span');
@@ -490,6 +591,16 @@ function renderSubscriptions() {
           await window.sourcApi.testSingleServer(srv.id);
         };
 
+        const editBtn = document.createElement('button');
+        editBtn.className = 'icon-btn icon-btn-edit';
+        editBtn.title = 'ویرایش کانفیگ';
+        editBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+        editBtn.onclick = (e) => {
+          e.stopPropagation();
+          openConfigEditorDialog(srv);
+        };
+
         const favBtn = document.createElement('button');
         favBtn.className = `icon-btn${srv.isFavorite ? ' fav-on' : ''}`;
         favBtn.textContent = srv.isFavorite ? '★' : '☆';
@@ -499,7 +610,7 @@ function renderSubscriptions() {
           await window.sourcApi.toggleFavorite(srv.id);
         };
 
-        row.append(flag, main, pingBtn, favBtn);
+        row.append(flag, main, pingBtn, editBtn, favBtn);
 
         if (sub.isStandalone) {
           const dBtn = document.createElement('button');
@@ -632,6 +743,109 @@ function openRenameDialog(sub) {
   document.getElementById('renameSubDialog').showModal();
 }
 
+function syncConfigEditorVisibility() {
+  if (!editingServer) return;
+  const proto = editingServer.protocol;
+  const isJson = proto === 'Xray JSON';
+  const supportsTransport = ['VLESS', 'VMess', 'Trojan', 'Shadowsocks'].includes(proto);
+  const supportsSecurity = supportsTransport || proto === 'HTTP' || proto === 'Hysteria2';
+
+  document.getElementById('cfgJsonSection').classList.toggle('hidden', !isJson);
+  document.getElementById('cfgStandardSection').classList.toggle('hidden', isJson);
+  document.getElementById('cfgTransportSection').classList.toggle('hidden', !supportsTransport);
+  document.getElementById('cfgSecuritySection').classList.toggle('hidden', !supportsSecurity);
+
+  document.getElementById('cfgUsernameWrap').classList.toggle('hidden', !['SOCKS5', 'HTTP'].includes(proto));
+  document.getElementById('cfgVlessAuthWrap').classList.toggle('hidden', proto !== 'VLESS');
+  document.getElementById('cfgVmessAuthWrap').classList.toggle('hidden', proto !== 'VMess');
+  document.getElementById('cfgSsMethodWrap').classList.toggle('hidden', proto !== 'Shadowsocks');
+  document.getElementById('cfgHy2Wrap').classList.toggle('hidden', proto !== 'Hysteria2');
+  document.getElementById('cfgWgWrap').classList.toggle('hidden', proto !== 'WireGuard');
+
+  const uuidLabelMap = {
+    VLESS: 'شناسه (UUID)',
+    VMess: 'شناسه (UUID)',
+    Trojan: 'رمز عبور (Password)',
+    Shadowsocks: 'رمز عبور (Password)',
+    Hysteria2: 'رمز احراز هویت (Auth)',
+    WireGuard: 'کلید خصوصی (Private Key)',
+    SOCKS5: 'رمز عبور (Password)',
+    HTTP: 'رمز عبور (Password)'
+  };
+  document.getElementById('cfgUuidLabel').textContent = uuidLabelMap[proto] || 'شناسه / رمز عبور';
+
+  if (supportsTransport) {
+    const net = document.getElementById('cfgNetwork').value;
+    document.getElementById('cfgHeaderTypeWrap').classList.toggle('hidden', !(net === 'tcp' || net === 'kcp'));
+    document.getElementById('cfgHostWrap').classList.toggle('hidden', net === 'kcp');
+    document.getElementById('cfgPathWrap').classList.toggle('hidden', net === 'grpc');
+    document.getElementById('cfgGrpcWrap').classList.toggle('hidden', net !== 'grpc');
+    document.getElementById('cfgXhttpWrap').classList.toggle('hidden', net !== 'xhttp');
+
+    const hostLbl = { ws: 'ws host', xhttp: 'xhttp host', httpupgrade: 'httpupgrade host', grpc: 'gRPC authority' };
+    document.getElementById('cfgHostLabel').textContent = hostLbl[net] || 'Host';
+    document.getElementById('cfgPathLabel').textContent = net === 'ws' ? 'ws path' : net === 'kcp' ? 'mKCP seed' : 'Path';
+  }
+
+  if (supportsSecurity) {
+    const isHy2 = proto === 'Hysteria2';
+    const sec = isHy2 ? 'tls' : document.getElementById('cfgSecurity').value;
+    document.getElementById('cfgSecSelectWrap').classList.toggle('hidden', isHy2);
+    document.getElementById('cfgFpWrap').classList.toggle('hidden', isHy2 || sec === 'none');
+    document.getElementById('cfgTlsFieldsWrap').classList.toggle('hidden', sec === 'none');
+    document.getElementById('cfgAlpnWrap').classList.toggle('hidden', sec !== 'tls');
+    document.getElementById('cfgEchWrap').classList.toggle('hidden', sec !== 'tls');
+    document.getElementById('cfgRealityWrap').classList.toggle('hidden', sec !== 'reality');
+    document.getElementById('cfgFragmentRow').classList.toggle('hidden', !supportsTransport);
+  }
+}
+
+function openConfigEditorDialog(srv) {
+  editingServer = { ...srv };
+  document.getElementById('cfgEditProtoBadge').textContent = srv.protocol || 'VLESS';
+  document.getElementById('cfgName').value = srv.name || '';
+  document.getElementById('cfgRawJson').value = srv.rawOutboundJson || '';
+  document.getElementById('cfgAddress').value = srv.address || '';
+  document.getElementById('cfgPort').value = srv.port || 443;
+  document.getElementById('cfgUsername').value = srv.username || '';
+  document.getElementById('cfgUuid').value = srv.uuid || '';
+  document.getElementById('cfgFlow').value = srv.flow || '';
+  document.getElementById('cfgEncryption').value = srv.encryption || 'none';
+  document.getElementById('cfgAlterId').value = srv.alterId || 0;
+  document.getElementById('cfgVmessSec').value = srv.encryption || 'auto';
+  document.getElementById('cfgSsMethod').value = srv.shadowsocksMethod || 'chacha20-ietf-poly1305';
+  document.getElementById('cfgHy2Obfs').value = srv.hysteriaObfsType || '';
+  document.getElementById('cfgHy2ObfsPass').value = srv.hysteriaObfsPassword || '';
+  document.getElementById('cfgHy2Pin').value = srv.hysteriaPinSha256 || '';
+  document.getElementById('cfgWgPub').value = srv.wireGuardPublicKey || '';
+  document.getElementById('cfgWgPsk').value = srv.wireGuardPreSharedKey || '';
+  document.getElementById('cfgWgAddr').value = srv.wireGuardLocalAddress || '';
+  document.getElementById('cfgWgReserved').value = srv.wireGuardReserved || '';
+  document.getElementById('cfgWgMtu').value = srv.wireGuardMtu || 1420;
+  document.getElementById('cfgWgKeepAlive').value = srv.wireGuardKeepAlive ?? 25;
+  document.getElementById('cfgNetwork').value = (srv.network || 'tcp').toLowerCase();
+  document.getElementById('cfgHeaderType').value = (srv.headerType || 'none').toLowerCase();
+  document.getElementById('cfgHost').value = srv.host || '';
+  document.getElementById('cfgPath').value = srv.path || '';
+  document.getElementById('cfgServiceName').value = srv.serviceName || '';
+  document.getElementById('cfgGrpcMode').value = srv.grpcMode || 'gun';
+  document.getElementById('cfgXhttpMode').value = srv.xhttpMode || 'auto';
+  document.getElementById('cfgXhttpExtra').value = srv.xhttpExtra || '';
+  document.getElementById('cfgFinalMask').value = srv.finalMaskJson || '';
+  document.getElementById('cfgSecurity').value = (srv.security || 'none').toLowerCase();
+  document.getElementById('cfgFingerprint').value = srv.fingerprint || '';
+  document.getElementById('cfgSni').value = srv.sni || '';
+  document.getElementById('cfgAlpn').value = srv.alpn || '';
+  document.getElementById('cfgEch').value = srv.echConfigList || '';
+  document.getElementById('cfgRealityPbk').value = srv.realityPublicKey || '';
+  document.getElementById('cfgRealitySid').value = srv.realityShortId || '';
+  document.getElementById('cfgRealitySpx').value = srv.realitySpiderX || '';
+  document.getElementById('cfgFragmentToggle').checked = Boolean(srv.enableFragmentOverride);
+  document.getElementById('cfgEditorError').classList.add('hidden');
+  syncConfigEditorVisibility();
+  document.getElementById('configEditorDialog').showModal();
+}
+
 async function handleImportClipboard() {
   const res = await window.sourcApi.importClipboard();
   showToast(res.messageFa);
@@ -676,7 +890,24 @@ function bindEvents() {
     const res = await window.sourcApi.updateSettings({ connectionMode: 'tun' });
     if (res && res.errorFa) showToast(res.errorFa);
   };
-  document.getElementById('relaunchAdminBtn').onclick = () => window.sourcApi.relaunchAdminTun();
+  document.getElementById('relaunchAdminBtn').onclick = async () => {
+    const btn = document.getElementById('relaunchAdminBtn');
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'در انتظار تایید ویندوز (UAC)...';
+    try {
+      const res = await window.sourcApi.relaunchAdminTun();
+      if (!res || !res.ok) {
+        btn.disabled = false;
+        btn.textContent = prevText;
+        showToast(res?.messageFa || 'اجرای مجدد با دسترسی مدیر انجام نشد.');
+      }
+    } catch {
+      btn.disabled = false;
+      btn.textContent = prevText;
+      showToast('خطا در درخواست دسترسی مدیر.');
+    }
+  };
 
   document.getElementById('selectedServerCard').onclick = () => switchTab('subscriptions');
   document.getElementById('homeImportClipBtn').onclick = handleImportClipboard;
@@ -731,6 +962,105 @@ function bindEvents() {
       const res = await window.sourcApi.renameSubscription(renameTargetSubId, name.trim());
       showToast(res.messageFa);
     }
+  };
+
+  // Config Editor Dialog events
+  document.getElementById('cfgNetwork').onchange = syncConfigEditorVisibility;
+  document.getElementById('cfgSecurity').onchange = syncConfigEditorVisibility;
+  document.getElementById('cfgSaveBtn').onclick = async () => {
+    if (!editingServer) return;
+    const errEl = document.getElementById('cfgEditorError');
+    const showErr = (msg) => {
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    };
+    errEl.classList.add('hidden');
+
+    const proto = editingServer.protocol;
+    const name = document.getElementById('cfgName').value.trim();
+
+    if (proto === 'Xray JSON') {
+      const rawJson = document.getElementById('cfgRawJson').value.trim();
+      try {
+        const p = JSON.parse(rawJson);
+        if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error();
+      } catch {
+        return showErr('ساختار JSON واردشده معتبر نیست.');
+      }
+      const res = await window.sourcApi.updateServer({
+        ...editingServer,
+        name: name || editingServer.name,
+        rawOutboundJson: rawJson,
+        rawUri: rawJson
+      });
+      document.getElementById('configEditorDialog').close();
+      if (res?.messageFa) showToast(res.messageFa);
+      return;
+    }
+
+    const address = document.getElementById('cfgAddress').value.trim();
+    const port = parseInt(document.getElementById('cfgPort').value, 10);
+    if (!address) return showErr('نشانی سرور (Address) نمی‌تواند خالی باشد.');
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      return showErr('پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد.');
+    }
+
+    const finalMaskJson = document.getElementById('cfgFinalMask').value.trim();
+    if (finalMaskJson) {
+      try {
+        const parsedMask = JSON.parse(finalMaskJson);
+        if (!parsedMask || typeof parsedMask !== 'object' || Array.isArray(parsedMask)) throw new Error();
+      } catch {
+        return showErr('فرمت finalMask باید یک شیء JSON معتبر (با { ... }) باشد.');
+      }
+    }
+
+    const payload = {
+      ...editingServer,
+      name: name || `${address}:${port}`,
+      address,
+      port,
+      username: document.getElementById('cfgUsername').value.trim(),
+      uuid: document.getElementById('cfgUuid').value.trim(),
+      flow: document.getElementById('cfgFlow').value.trim(),
+      encryption:
+        proto === 'VMess'
+          ? document.getElementById('cfgVmessSec').value.trim() || 'auto'
+          : document.getElementById('cfgEncryption').value.trim() || 'none',
+      alterId: Math.max(0, parseInt(document.getElementById('cfgAlterId').value, 10) || 0),
+      shadowsocksMethod: document.getElementById('cfgSsMethod').value.trim(),
+      hysteriaObfsType: document.getElementById('cfgHy2Obfs').value.trim(),
+      hysteriaObfsPassword: document.getElementById('cfgHy2ObfsPass').value.trim(),
+      hysteriaPinSha256: document.getElementById('cfgHy2Pin').value.trim(),
+      wireGuardPublicKey: document.getElementById('cfgWgPub').value.trim(),
+      wireGuardPreSharedKey: document.getElementById('cfgWgPsk').value.trim(),
+      wireGuardLocalAddress: document.getElementById('cfgWgAddr').value.trim(),
+      wireGuardReserved: document.getElementById('cfgWgReserved').value.trim(),
+      wireGuardMtu: parseInt(document.getElementById('cfgWgMtu').value, 10) || 1420,
+      wireGuardKeepAlive: parseInt(document.getElementById('cfgWgKeepAlive').value, 10) || 25,
+      network: document.getElementById('cfgNetwork').value,
+      headerType: document.getElementById('cfgHeaderType').value,
+      host: document.getElementById('cfgHost').value.trim(),
+      path: document.getElementById('cfgPath').value.trim(),
+      serviceName: document.getElementById('cfgServiceName').value.trim(),
+      grpcMode: document.getElementById('cfgGrpcMode').value,
+      xhttpMode: document.getElementById('cfgXhttpMode').value,
+      xhttpExtra: document.getElementById('cfgXhttpExtra').value.trim(),
+      finalMaskJson,
+      security: proto === 'Hysteria2' ? 'tls' : document.getElementById('cfgSecurity').value,
+      fingerprint: document.getElementById('cfgFingerprint').value,
+      sni: document.getElementById('cfgSni').value.trim(),
+      alpn: document.getElementById('cfgAlpn').value.trim(),
+      echConfigList: document.getElementById('cfgEch').value.trim(),
+      realityPublicKey: document.getElementById('cfgRealityPbk').value.trim(),
+      realityShortId: document.getElementById('cfgRealitySid').value.trim(),
+      realitySpiderX: document.getElementById('cfgRealitySpx').value.trim(),
+      enableFragmentOverride: document.getElementById('cfgFragmentToggle').checked
+    };
+
+    const res = await window.sourcApi.updateServer(payload);
+    document.getElementById('configEditorDialog').close();
+    if (res?.messageFa) showToast(res.messageFa);
   };
 
   // Direct Bypass
@@ -837,7 +1167,7 @@ window.sourcApi.onSpeedTestUpdate((res) => {
   document.getElementById('stPingVal').textContent =
     res.pingMs != null ? `${toFa(res.pingMs)} / ${toFa(res.jitterMs || 0)} ms` : '—';
   document.getElementById('stProgressBar').style.width = `${Math.round((res.progress || 0) * 100)}%`;
-  document.getElementById('stModeBadge').textContent = res.exitLocationDisplayFa || res.serverLabel || 'تست سرعت';
+  setRichEmojiText(document.getElementById('stModeBadge'), res.exitLocationDisplayFa || res.serverLabel || 'تست سرعت');
   const phaseMap = {
     PING: 'در حال اندازه‌گیری پینگ...',
     DOWNLOAD: 'در حال تست سرعت دانلود...',

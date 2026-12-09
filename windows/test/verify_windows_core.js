@@ -55,9 +55,11 @@ console.log('  [PASS] Jalali calendar & LTR-isolated speed formatting');
 // 4. Parse & validate EVERY protocol directly against real xray.exe -test!
 const samples = [
   ['VLESS REALITY Vision', 'vless://11111111-2222-3333-4444-555555555555@de.example.com:443?type=tcp&security=reality&pbk=AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcdefg&fp=chrome&sni=www.google.com&sid=6ba85179e30d4fc2&flow=xtls-rprx-vision#DE'],
+  ['VLESS Plain WS (empty security)', 'vless://11111111-2222-3333-4444-555555555555@plain.example.ir:6060?path=%2F&security=&encryption=none&host=plain.example.ir&type=ws#DE-WS-Plain'],
   ['VLESS XHTTP TLS', 'vless://11111111-2222-3333-4444-555555555555@xhttp.example.com:443?type=xhttp&security=tls&sni=xhttp.example.com&path=/x&mode=auto#XHTTP'],
   ['VMess WS TLS', 'vmess://' + Buffer.from(JSON.stringify({ v: '2', ps: 'NL WS', add: 'nl.example.com', port: '443', id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', aid: '0', scy: 'auto', net: 'ws', type: 'none', host: 'nl.example.com', path: '/ws', tls: 'tls', sni: 'nl.example.com' })).toString('base64')],
   ['Trojan gRPC TLS', 'trojan://myPass123@ch.example.com:443?type=grpc&security=tls&sni=ch.example.com&serviceName=grpc1#CH'],
+  ['Trojan Plain TCP', 'trojan://myPass123@plain-tr.example.ir:8080?type=tcp&security=none#TR-Plain'],
   ['Shadowsocks AEAD', 'ss://' + Buffer.from('chacha20-ietf-poly1305:sspass123').toString('base64') + '@ss.example.com:8388#SS'],
   ['Hysteria2 + Salamander', 'hy2://hy2pass@hy2.example.com:8443/?sni=hy2.example.com&insecure=1&obfs=salamander&obfs-password=obfs123&alpn=h3#HY2'],
   ['WireGuard URI', 'wireguard://eF1x6b0g6N3hS5bC2tV8yU7iO9pA1sD3fG5hJ7kL9mM=@wg.example.com:51820?publickey=aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3aB4c=&address=172.16.0.2/32&reserved=1,2,3&mtu=1280#WG'],
@@ -95,5 +97,9 @@ assert.strictEqual(jsonRes.type, 'configs');
 verifyWithXrayCore('Raw Xray JSON (x64)', builder.buildWindowsVpnConfig(jsonRes.configs[0], DEFAULT_SETTINGS), XRAY_X64);
 verifyWithXrayCore('Raw Xray JSON (ia32 32-bit)', builder.buildWindowsVpnConfig(jsonRes.configs[0], DEFAULT_SETTINGS), XRAY_IA32);
 verifyWithXrayCore('TUN Mode (ia32 32-bit)', builder.buildWindowsVpnConfig(jsonRes.configs[0], { ...DEFAULT_SETTINGS, connectionMode: 'tun' }), XRAY_IA32);
+
+const plainVlessSrv = parser.parseSingleUri('vless://11111111-2222-3333-4444-555555555555@plain.example.ir:6060?path=%2F&security=&encryption=none&host=plain.example.ir&type=ws#DE-WS-Plain', 'sub_test');
+verifyWithXrayCore('VLESS Plain WS Probe Config', builder.buildProbeConfig(plainVlessSrv, DEFAULT_SETTINGS, 19876), XRAY_X64);
+verifyWithXrayCore('VLESS Plain WS (ia32 32-bit)', builder.buildWindowsVpnConfig(plainVlessSrv, DEFAULT_SETTINGS), XRAY_IA32);
 
 console.log('ALL WINDOWS CORE & XRAY (x64 + ia32) TESTS PASSED!');

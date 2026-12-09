@@ -104,6 +104,7 @@ fun SubscriptionsScreen(
     onRenameSubscription: (String, String) -> Unit,
     onSetStaticIp: (String, Boolean) -> Unit,
     onDeleteSubscription: (String) -> Unit,
+    onEditServer: (ServerConfig) -> Unit,
     onDeleteServer: (String) -> Unit,
     onCopyToast: (String) -> Unit
 ) {
@@ -318,6 +319,7 @@ fun SubscriptionsScreen(
                         onSelectServer = onSelectServer,
                         onToggleFavorite = onToggleFavorite,
                         onTestSingle = onTestSingle,
+                        onEditServer = onEditServer,
                         onDeleteServer = onDeleteServer
                     )
                 }
@@ -402,6 +404,7 @@ private fun SubscriptionCard(
     onSelectServer: (ServerConfig) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onTestSingle: (ServerConfig) -> Unit,
+    onEditServer: (ServerConfig) -> Unit,
     onDeleteServer: (String) -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -642,6 +645,7 @@ private fun SubscriptionCard(
                                 onSelect = { onSelectServer(server) },
                                 onToggleFavorite = { onToggleFavorite(server.id) },
                                 onTestPing = { onTestSingle(server) },
+                                onEdit = { onEditServer(server) },
                                 onDelete = { onDeleteServer(server.id) }
                             )
                         }
@@ -662,6 +666,7 @@ private fun ServerRowItem(
     onSelect: () -> Unit,
     onToggleFavorite: () -> Unit,
     onTestPing: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val borderColor = if (isSelected) MintEmerald else MaterialTheme.colorScheme.outlineVariant
@@ -757,12 +762,21 @@ private fun ServerRowItem(
             }
         }
 
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = "ویرایش کانفیگ",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = if (server.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                 contentDescription = "علاقه‌مندی",
                 tint = if (server.isFavorite) AmberWarn else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
 

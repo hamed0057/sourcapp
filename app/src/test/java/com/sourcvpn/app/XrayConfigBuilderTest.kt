@@ -1,6 +1,7 @@
 package com.sourcvpn.app
 
 import com.google.gson.JsonParser
+import com.sourcvpn.app.core.ConfigParser
 import com.sourcvpn.app.core.XrayConfigBuilder
 import com.sourcvpn.app.data.DirectBypassCatalog
 import com.sourcvpn.app.data.model.AppSettings
@@ -105,5 +106,33 @@ class XrayConfigBuilderTest {
         assertEquals("ir", DirectBypassCatalog.normalizeDomainInput("ir"))
         assertNull(DirectBypassCatalog.normalizeDomainInput("not a domain"))
         assertNull(DirectBypassCatalog.normalizeDomainInput("singleword"))
+    }
+
+    @Test
+    fun `plain vless ws with empty security uses internal plain-relay for Xray v26 compatibility`() {
+        val uri = "vless://00000000-0000-4000-8000-000000000000@plain.example.ir:6060?path=%2F&security=&encryption=none&host=plain.example.ir&type=ws#DE-Plain"
+        val parsed = ConfigParser.parseSingleUri(uri, "sub1")!!
+        assertEquals("none", parsed.security)
+        assertEquals("ws", parsed.network)
+        assertEquals("plain.example.ir", parsed.host)
+
+        val vpnJson = XrayConfigBuilder.buildVpnConfig(parsed, AppSettings())
+        val root = JsonParser.parseString(vpnJson).asJsonObject
+        val outbounds = root.getAsJsonArray("outbounds")
+        val proxy = outbounds[0].asJsonObject
+        val vnext = proxy.getAsJsonObject("settings").getAsJsonArray("vnext")[0].asJsonObject
+        val stream = proxy.getAsJsonObject("streamSettings")
+
+        assertEquals("127.0.0.1", vnext.get("address").asString)
+        assertEquals("plain.example.ir", stream.getAsJsonObject("wsSettings").get("host").asString)
+        assertEquals("plain-relay", stream.getAsJsonObject("sockopt").get("dialerProxy").asString)
+
+        val relay = outbounds.map { it.asJsonObject }.firstOrNull { it.get("tag").asString == "plain-relay" }
+        assertTrue("plain-relay outbound must exist", relay != null)
+        assertEquals("plain.example.ir:6060", relay!!.getAsJsonObject("settings").get("redirect").asString)
+
+        val probeRoot = JsonParser.parseString(XrayConfigBuilder.buildDelayProbeConfig(parsed, AppSettings())).asJsonObject
+        val probeTags = probeRoot.getAsJsonArray("outbounds").map { it.asJsonObject.get("tag").asString }
+        assertTrue("Delay probe must also include plain-relay", "plain-relay" in probeTags)
     }
 }

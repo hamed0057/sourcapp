@@ -215,6 +215,7 @@ class XrayManager extends EventEmitter {
       connectionMode: this.store.getState().settings.connectionMode || 'system_proxy',
       isStaticIpLocked: false,
       verifiedLatencyMs: null,
+      exitCountryCode: null,
       exitLocationDisplayFa: null,
       exitLocationKey: null,
       expectedPinnedLocationFa: null,
@@ -532,6 +533,7 @@ class XrayManager extends EventEmitter {
       this.updateStatus({
         state: 'CONNECTED_VERIFIED',
         verifiedLatencyMs: finalPing > 0 ? finalPing : null,
+        exitCountryCode: exitLoc?.countryCode || null,
         exitLocationDisplayFa: exitLoc?.displayFa || null,
         exitLocationKey: exitLoc?.locationKey || null,
         expectedPinnedLocationFa: expectedLabel,
