@@ -177,6 +177,22 @@ class LanShareRelay extends EventEmitter {
     clientSock.pipe(upSock);
     upSock.pipe(clientSock);
 
+    // Prevent half-closed HTTP/1.1 client sockets from lingering 5 minutes after upstream finishes
+    upSock.on('end', () => {
+      try {
+        if (!clientSock.destroyed) clientSock.setTimeout(5000, cleanup);
+      } catch {
+        // ignore
+      }
+    });
+    clientSock.on('end', () => {
+      try {
+        if (!upSock.destroyed) upSock.setTimeout(30000, cleanup);
+      } catch {
+        // ignore
+      }
+    });
+
     let closedCount = 0;
     const onSideClose = () => {
       closedCount++;

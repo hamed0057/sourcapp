@@ -123,11 +123,20 @@ async function readCurrentProxyState() {
   };
 }
 
+function isOurLocalProxy(proxyServer, httpPort = 10809) {
+  const s = String(proxyServer || '').trim();
+  return (
+    s.startsWith(`127.0.0.1:${httpPort}`) ||
+    s.startsWith('127.0.0.1:10809') ||
+    s.startsWith('127.0.0.1:10829')
+  );
+}
+
 async function enableSystemProxy(httpPort = 10809) {
   if (process.platform !== 'win32') return true;
   if (!proxyAppliedByApp) {
     const snap = await readCurrentProxyState();
-    if (!(snap.ProxyEnable === 1 && snap.ProxyServer.startsWith(`127.0.0.1:${httpPort}`))) {
+    if (!(snap.ProxyEnable === 1 && isOurLocalProxy(snap.ProxyServer, httpPort))) {
       previousProxySnapshot = snap;
     } else {
       previousProxySnapshot = { ProxyEnable: 0, ProxyServer: '', ProxyOverride: '' };
@@ -180,7 +189,7 @@ function disableSystemProxySync() {
 async function cleanupStaleProxyOnStartup(httpPort = 10809) {
   if (process.platform !== 'win32') return;
   const snap = await readCurrentProxyState();
-  if (snap.ProxyEnable === 1 && snap.ProxyServer.startsWith(`127.0.0.1:${httpPort}`)) {
+  if (snap.ProxyEnable === 1 && isOurLocalProxy(snap.ProxyServer, httpPort)) {
     previousProxySnapshot = { ProxyEnable: 0, ProxyServer: '', ProxyOverride: '' };
     proxyAppliedByApp = true;
     await disableSystemProxy();

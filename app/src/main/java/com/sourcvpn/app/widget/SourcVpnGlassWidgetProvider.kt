@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.widget.RemoteViews
 import com.sourcvpn.app.R
+import com.sourcvpn.app.core.ExitLocationResolver
 import com.sourcvpn.app.data.model.VpnConnectionState
 import com.sourcvpn.app.util.JalaliCalendar
 
@@ -44,14 +45,25 @@ class SourcVpnGlassWidgetProvider : AppWidgetProvider() {
             val status = snap.status
             val selectedServer = snap.selectedServer
             val selectedSub = snap.selectedSub
+            val lang = snap.language
+            val tr = { fa: String, en: String, ru: String -> SourcWidgetHelper.tr(lang, fa, en, ru) }
 
             when (status.state) {
                 VpnConnectionState.CONNECTED_VERIFIED -> {
                     views.setImageViewResource(R.id.glassStatusDot, R.drawable.widget_dot_connected)
                     views.setInt(R.id.glassToggleBtn, "setBackgroundResource", R.drawable.widget_orb_connected)
                     views.setInt(R.id.glassPowerIcon, "setColorFilter", Color.parseColor("#04221B"))
-                    val loc = status.exitLocationDisplayFa?.takeIf { it.isNotBlank() }
-                    views.setTextViewText(R.id.glassStatusText, if (loc != null) "متصل · $loc" else "متصل · SourcVPN")
+                    val loc = ExitLocationResolver.formatLocalizedExitLocation(
+                        status.exitCountryCode,
+                        status.exitCityRaw,
+                        status.exitLocationDisplayFa,
+                        lang
+                    ).takeIf { it.isNotBlank() }
+                    views.setTextViewText(
+                        R.id.glassStatusText,
+                        if (loc != null) "${tr("متصل", "Connected", "Подключено")} · $loc"
+                        else "${tr("متصل", "Connected", "Подключено")} · SourcVPN"
+                    )
                     views.setTextColor(R.id.glassStatusText, Color.parseColor("#00E5B0"))
                 }
 
@@ -59,7 +71,7 @@ class SourcVpnGlassWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.glassStatusDot, R.drawable.widget_dot_busy)
                     views.setInt(R.id.glassToggleBtn, "setBackgroundResource", R.drawable.widget_orb_busy)
                     views.setInt(R.id.glassPowerIcon, "setColorFilter", Color.parseColor("#FDE68A"))
-                    views.setTextViewText(R.id.glassStatusText, "متصل · بدون ترافیک")
+                    views.setTextViewText(R.id.glassStatusText, tr("متصل · بدون ترافیک", "Connected · No Traffic", "Подключено · Нет трафика"))
                     views.setTextColor(R.id.glassStatusText, Color.parseColor("#F59E0B"))
                 }
 
@@ -69,7 +81,7 @@ class SourcVpnGlassWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.glassStatusDot, R.drawable.widget_dot_busy)
                     views.setInt(R.id.glassToggleBtn, "setBackgroundResource", R.drawable.widget_orb_busy)
                     views.setInt(R.id.glassPowerIcon, "setColorFilter", Color.parseColor("#FDE68A"))
-                    views.setTextViewText(R.id.glassStatusText, "در حال اتصال...")
+                    views.setTextViewText(R.id.glassStatusText, tr("در حال اتصال...", "Connecting...", "Подключение..."))
                     views.setTextColor(R.id.glassStatusText, Color.parseColor("#22D3EE"))
                 }
 
@@ -78,15 +90,17 @@ class SourcVpnGlassWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.glassStatusDot, R.drawable.widget_dot_disconnected)
                     views.setInt(R.id.glassToggleBtn, "setBackgroundResource", R.drawable.widget_orb_disconnected)
                     views.setInt(R.id.glassPowerIcon, "setColorFilter", Color.parseColor("#FFFFFF"))
-                    views.setTextViewText(R.id.glassStatusText, "SourcVPN · قطع")
+                    views.setTextViewText(R.id.glassStatusText, tr("SourcVPN · قطع", "SourcVPN · Off", "SourcVPN · Выкл"))
                     views.setTextColor(R.id.glassStatusText, Color.parseColor("#FFFFFF"))
                 }
             }
 
             // Compact subtitle: Server + optional remaining volume
-            val srvName = status.activeServerName.ifBlank { selectedServer?.name ?: "سروری انتخاب نشده" }
+            val srvName = status.activeServerName.ifBlank {
+                selectedServer?.name ?: tr("سروری انتخاب نشده", "No server selected", "Сервер не выбран")
+            }
             val quotaChip = if (selectedSub != null && !selectedSub.isStandalone && selectedSub.totalBytes > 0L) {
-                " · ${JalaliCalendar.formatDataSizeShort(selectedSub.remainingBytes)}"
+                " · ${JalaliCalendar.formatDataSizeShort(selectedSub.remainingBytes, lang)}"
             } else ""
             views.setTextViewText(R.id.glassSubText, srvName + quotaChip)
 

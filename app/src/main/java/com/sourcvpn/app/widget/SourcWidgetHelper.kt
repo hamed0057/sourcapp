@@ -93,12 +93,19 @@ enum class SourcWidgetStyle(
 data class WidgetSnapshot(
     val status: VpnRuntimeStatus,
     val selectedServer: ServerConfig?,
-    val selectedSub: SubscriptionGroup?
+    val selectedSub: SubscriptionGroup?,
+    val language: AppLanguage = AppLanguage.FA
 )
 
 object SourcWidgetHelper {
 
     const val ACTION_TOGGLE_VPN = "com.sourcvpn.app.widget.ACTION_TOGGLE_VPN"
+
+    fun tr(lang: AppLanguage, fa: String, en: String, ru: String): String = when (lang) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
+    }
 
     fun readSnapshot(context: Context): WidgetSnapshot {
         val status = VpnStateHolder.status.value
@@ -108,7 +115,7 @@ object SourcWidgetHelper {
         val selectedSub = selectedServer?.let { srv ->
             persisted.subscriptions.firstOrNull { it.id == srv.subscriptionId }
         }
-        return WidgetSnapshot(status, selectedServer, selectedSub)
+        return WidgetSnapshot(status, selectedServer, selectedSub, persisted.settings.language)
     }
 
     fun handleToggleAction(context: Context) {
@@ -201,17 +208,33 @@ object SourcWidgetHelper {
         style: SourcWidgetStyle,
         onMessage: (String) -> Unit
     ) {
+        val lang = SourcRepository.getInstance(context.applicationContext).state.value.settings.language
+        val title = style.localizedTitle(lang)
         try {
             val mgr = AppWidgetManager.getInstance(context.applicationContext)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr != null && mgr.isRequestPinAppWidgetSupported) {
                 val provider = ComponentName(context.applicationContext, style.providerClass)
                 if (mgr.requestPinAppWidget(provider, null, null)) {
-                    onMessage("درخواست افزودن ویجت «${style.titleFa}» ارسال شد.")
+                    onMessage(
+                        tr(
+                            lang,
+                            "درخواست افزودن ویجت «$title» ارسال شد.",
+                            "Pin request sent for \"$title\" widget.",
+                            "Запрос на добавление виджета «$title» отправлен."
+                        )
+                    )
                     return
                 }
             }
         } catch (_: Throwable) {
         }
-        onMessage("انگشت خود را روی صفحه اصلی گوشی نگه دارید، بخش ویجت‌ها (Widgets) را باز کرده و «SourcVPN · ${style.titleFa}» را انتخاب کنید.")
+        onMessage(
+            tr(
+                lang,
+                "انگشت خود را روی صفحه اصلی گوشی نگه دارید، بخش ویجت‌ها (Widgets) را باز کرده و «SourcVPN · $title» را انتخاب کنید.",
+                "Long-press your home screen, open Widgets, and pick \"SourcVPN · $title\".",
+                "Удерживайте главный экран, откройте «Виджеты» и выберите «SourcVPN · $title»."
+            )
+        )
     }
 }

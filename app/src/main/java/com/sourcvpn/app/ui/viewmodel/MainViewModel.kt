@@ -25,6 +25,7 @@ import com.sourcvpn.app.data.repository.SourcRepository
 import com.sourcvpn.app.util.DiagnosticShareCardGenerator
 import com.sourcvpn.app.util.JalaliCalendar
 import com.sourcvpn.app.vpn.LanShareProxyRelay
+import com.sourcvpn.app.vpn.SourcQuickSettingsTileService
 import com.sourcvpn.app.vpn.SourcVpnService
 import com.sourcvpn.app.vpn.VpnStateHolder
 import com.sourcvpn.app.worker.SubscriptionAutoUpdateWorker
@@ -134,9 +135,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _snackbarEvents.tryEmit(msg)
     }
 
+    private fun tr(fa: String, en: String, ru: String): String = when (repo.state.value.settings.language) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
+    }
+
     fun importFromText(rawText: String, customName: String? = null) {
         if (rawText.isBlank()) {
-            emitMessage("متنی برای افزودن وجود ندارد.")
+            emitMessage(tr("متنی برای افزودن وجود ندارد.", "Nothing to import.", "Нет данных для импорта."))
             return
         }
         viewModelScope.launch {
@@ -166,7 +173,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAllSubscriptions() {
         val subs = repo.state.value.subscriptions.filter { !it.isStandalone && it.url.isNotBlank() }
         if (subs.isEmpty()) {
-            emitMessage("اشتراک آنلاینی برای به‌روزرسانی وجود ندارد.")
+            emitMessage(tr("اشتراک آنلاینی برای به‌روزرسانی وجود ندارد.", "No online subscriptions to update.", "Нет онлайн-подписок для обновления."))
             return
         }
         viewModelScope.launch {
@@ -214,9 +221,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repo.selectServer(target.id)
             if (wasConnected) {
                 SourcVpnService.startConnect(getApplication(), target.id)
-                emitMessage("در حال اتصال به «${target.name}»...")
+                emitMessage(tr("در حال اتصال به «${target.name}»...", "Connecting to \"${target.name}\"...", "Подключение к «${target.name}»..."))
             } else {
-                emitMessage("سرور «${target.name}» انتخاب شد.")
+                emitMessage(tr("سرور «${target.name}» انتخاب شد.", "Selected server \"${target.name}\".", "Выбран сервер «${target.name}»."))
             }
         }
     }
@@ -225,7 +232,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val state = uiState.value
         val selected = state.selectedServer
         if (selected == null) {
-            emitMessage("ابتدا یک اشتراک یا کانفیگ در تب «اشتراک‌ها» اضافه کنید.")
+            emitMessage(tr("ابتدا یک اشتراک یا کانفیگ در تب «اشتراک‌ها» اضافه کنید.", "Add a subscription or config in Subscriptions first.", "Сначала добавьте подписку или конфиг."))
             return
         }
 
@@ -267,7 +274,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun renameSubscription(subscriptionId: String, newName: String) {
         viewModelScope.launch {
             repo.renameSubscription(subscriptionId, newName)
-            emitMessage("نام اشتراک ذخیره شد.")
+            emitMessage(tr("نام اشتراک ذخیره شد.", "Subscription renamed.", "Название подписки сохранено."))
         }
     }
 
@@ -275,8 +282,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.setSubscriptionStaticIp(subscriptionId, enabled)
             emitMessage(
-                if (enabled) "حالت حفظ IP ثابت برای این اشتراک فعال شد."
-                else "حالت حفظ IP ثابت غیرفعال شد."
+                if (enabled) tr("حالت حفظ IP ثابت برای این اشتراک فعال شد.", "Static IP lock enabled for this subscription.", "Защита статичного IP включена.")
+                else tr("حالت حفظ IP ثابت غیرفعال شد.", "Static IP lock disabled.", "Защита статичного IP отключена.")
             )
         }
     }
@@ -287,7 +294,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 SourcVpnService.stopDisconnect(getApplication())
             }
             repo.deleteSubscription(subscriptionId)
-            emitMessage("اشتراک حذف شد.")
+            emitMessage(tr("اشتراک حذف شد.", "Subscription deleted.", "Подписка удалена."))
         }
     }
 
@@ -297,9 +304,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val status = VpnStateHolder.status.value
             if (status.isActiveOrBusy && status.activeServerId == edited.id) {
                 SourcVpnService.startConnect(getApplication(), edited.id)
-                emitMessage("تغییرات ذخیره شد؛ در حال اتصال مجدد به «${edited.name}»...")
+                emitMessage(tr("تغییرات ذخیره شد؛ در حال اتصال مجدد به «${edited.name}»...", "Saved; reconnecting to \"${edited.name}\"...", "Сохранено; переподключение к «${edited.name}»..."))
             } else {
-                emitMessage("تغییرات کانفیگ «${edited.name}» ذخیره شد.")
+                emitMessage(tr("تغییرات کانفیگ «${edited.name}» ذخیره شد.", "Config \"${edited.name}\" saved.", "Конфиг «${edited.name}» сохранён."))
             }
         }
     }
@@ -310,7 +317,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 SourcVpnService.stopDisconnect(getApplication())
             }
             repo.deleteServer(serverId)
-            emitMessage("سرور حذف شد.")
+            emitMessage(tr("سرور حذف شد.", "Server deleted.", "Сервер удалён."))
         }
     }
 
@@ -336,7 +343,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val servers = repo.state.value.servers
         if (servers.isEmpty()) {
-            emitMessage("سروری برای تست وجود ندارد.")
+            emitMessage(tr("سروری برای تست وجود ندارد.", "No servers to test.", "Нет серверов для проверки."))
             return
         }
         testAllJob = viewModelScope.launch {
@@ -436,7 +443,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 )
             }
-            emitMessage("موقعیت ثابت جدید ($newLabel) ذخیره شد.")
+            emitMessage(tr("موقعیت ثابت جدید ($newLabel) ذخیره شد.", "New static location saved.", "Новая статичная локация сохранена."))
         }
     }
 
@@ -472,8 +479,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
+            val prevLang = repo.state.value.settings.language
             repo.updateSettings(transform)
             val newSettings = repo.state.value.settings
+            if (newSettings.language != prevLang) {
+                SourcQuickSettingsTileService.requestTileRefresh(getApplication())
+            }
             SubscriptionAutoUpdateWorker.schedule(
                 context = getApplication(),
                 enabled = newSettings.autoUpdateEnabled,
@@ -493,7 +504,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun checkForGitHubUpdates(manual: Boolean = false) {
         if (!BuildConfig.ENABLE_GITHUB_UPDATER) return
         viewModelScope.launch {
-            if (manual) emitMessage("در حال بررسی نسخه جدید از گیت‌هاب...")
+            if (manual) emitMessage(tr("در حال بررسی نسخه جدید از گیت‌هاب...", "Checking GitHub for updates...", "Проверка обновлений на GitHub..."))
             val info = GitHubUpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
             if (info != null) {
                 val ignored = repo.state.value.settings.ignoredUpdateVersion
@@ -501,7 +512,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _availableUpdate.value = info
                 }
             } else if (manual) {
-                emitMessage("شما در حال استفاده از آخرین نسخه SourcVPN (${BuildConfig.VERSION_NAME}) هستید.")
+                emitMessage(
+                    tr(
+                        "شما در حال استفاده از آخرین نسخه SourcVPN (${BuildConfig.VERSION_NAME}) هستید.",
+                        "You are already on the latest SourcVPN (v${BuildConfig.VERSION_NAME}).",
+                        "У вас установлена последняя версия SourcVPN (v${BuildConfig.VERSION_NAME})."
+                    )
+                )
             }
         }
     }

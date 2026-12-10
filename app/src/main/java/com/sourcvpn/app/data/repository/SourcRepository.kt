@@ -48,8 +48,9 @@ class SourcRepository private constructor(private val appContext: Context) {
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
     private val writeMutex = Mutex()
 
-    private val httpClient: OkHttpClient = buildSubscriptionHttpClient(useLocalProxy = false)
-    private val proxyHttpClient: OkHttpClient = buildSubscriptionHttpClient(useLocalProxy = true)
+    private val httpClient: OkHttpClient = buildSubscriptionHttpClient(proxyPort = null)
+    private val proxyHttpClient: OkHttpClient = buildSubscriptionHttpClient(proxyPort = XrayConfigBuilder.LOCAL_HTTP_PORT)
+    private val internalProxyHttpClient: OkHttpClient = buildSubscriptionHttpClient(proxyPort = XrayConfigBuilder.INTERNAL_HTTP_PORT)
 
     private val _state = MutableStateFlow(loadInitialState())
     val state: StateFlow<PersistedAppState> = _state.asStateFlow()
@@ -498,8 +499,13 @@ class SourcRepository private constructor(private val appContext: Context) {
                     .build()
 
                 val callResponse: Response = if (VpnStateHolder.isLocalProxyReady()) {
+                    val activeClient = if (VpnStateHolder.activeLocalHttpPort == XrayConfigBuilder.INTERNAL_HTTP_PORT) {
+                        internalProxyHttpClient
+                    } else {
+                        proxyHttpClient
+                    }
                     try {
-                        proxyHttpClient.newCall(request).execute()
+                        activeClient.newCall(request).execute()
                     } catch (_: IOException) {
                         httpClient.newCall(request).execute()
                     }
@@ -787,9 +793,9 @@ class SourcRepository private constructor(private val appContext: Context) {
     /**
      * Builds an OkHttpClient tolerant of self-signed 3x-ui panel TLS certs if needed while keeping fast timeouts.
      */
-    private fun buildSubscriptionHttpClient(useLocalProxy: Boolean): OkHttpClient {
-        val localProxy = if (useLocalProxy) {
-            Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", XrayConfigBuilder.LOCAL_HTTP_PORT))
+    private fun buildSubscriptionHttpClient(proxyPort: Int?): OkHttpClient {
+        val localProxy = if (proxyPort != null) {
+            Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxyPort))
         } else {
             null
         }

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.widget.RemoteViews
 import com.sourcvpn.app.R
+import com.sourcvpn.app.core.ExitLocationResolver
 import com.sourcvpn.app.data.model.VpnConnectionState
 
 /**
@@ -42,16 +43,23 @@ class SourcVpnOrbWidgetProvider : AppWidgetProvider() {
             val snap = SourcWidgetHelper.readSnapshot(context)
             val status = snap.status
             val selectedServer = snap.selectedServer
+            val lang = snap.language
+            val tr = { fa: String, en: String, ru: String -> SourcWidgetHelper.tr(lang, fa, en, ru) }
 
             when (status.state) {
                 VpnConnectionState.CONNECTED_VERIFIED -> {
                     views.setImageViewResource(R.id.orbStatusDot, R.drawable.widget_dot_connected)
                     views.setInt(R.id.orbToggleBtn, "setBackgroundResource", R.drawable.widget_orb_connected)
                     views.setInt(R.id.orbPowerIcon, "setColorFilter", Color.parseColor("#04221B"))
-                    views.setTextViewText(R.id.orbStatusText, "متصل")
+                    views.setTextViewText(R.id.orbStatusText, tr("متصل", "Connected", "Подключено"))
                     views.setTextColor(R.id.orbStatusText, Color.parseColor("#00E5B0"))
-                    val subTxt = status.exitLocationDisplayFa?.takeIf { it.isNotBlank() }
-                        ?: status.activeServerName.ifBlank { selectedServer?.name ?: "ایمن" }
+                    val loc = ExitLocationResolver.formatLocalizedExitLocation(
+                        status.exitCountryCode,
+                        status.exitCityRaw,
+                        status.exitLocationDisplayFa,
+                        lang
+                    ).takeIf { it.isNotBlank() }
+                    val subTxt = loc ?: status.activeServerName.ifBlank { selectedServer?.name ?: tr("ایمن", "Secure", "Защищено") }
                     views.setTextViewText(R.id.orbSubText, subTxt)
                 }
 
@@ -59,7 +67,7 @@ class SourcVpnOrbWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.orbStatusDot, R.drawable.widget_dot_busy)
                     views.setInt(R.id.orbToggleBtn, "setBackgroundResource", R.drawable.widget_orb_busy)
                     views.setInt(R.id.orbPowerIcon, "setColorFilter", Color.parseColor("#FDE68A"))
-                    views.setTextViewText(R.id.orbStatusText, "بدون ترافیک")
+                    views.setTextViewText(R.id.orbStatusText, tr("بدون ترافیک", "No Traffic", "Нет трафика"))
                     views.setTextColor(R.id.orbStatusText, Color.parseColor("#F59E0B"))
                     views.setTextViewText(R.id.orbSubText, status.activeServerName.ifBlank { selectedServer?.name ?: "" })
                 }
@@ -70,7 +78,7 @@ class SourcVpnOrbWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.orbStatusDot, R.drawable.widget_dot_busy)
                     views.setInt(R.id.orbToggleBtn, "setBackgroundResource", R.drawable.widget_orb_busy)
                     views.setInt(R.id.orbPowerIcon, "setColorFilter", Color.parseColor("#FDE68A"))
-                    views.setTextViewText(R.id.orbStatusText, "در حال اتصال...")
+                    views.setTextViewText(R.id.orbStatusText, tr("در حال اتصال...", "Connecting...", "Подключение..."))
                     views.setTextColor(R.id.orbStatusText, Color.parseColor("#22D3EE"))
                     views.setTextViewText(R.id.orbSubText, status.activeServerName.ifBlank { selectedServer?.name ?: "" })
                 }
@@ -80,9 +88,12 @@ class SourcVpnOrbWidgetProvider : AppWidgetProvider() {
                     views.setImageViewResource(R.id.orbStatusDot, R.drawable.widget_dot_disconnected)
                     views.setInt(R.id.orbToggleBtn, "setBackgroundResource", R.drawable.widget_orb_disconnected)
                     views.setInt(R.id.orbPowerIcon, "setColorFilter", Color.parseColor("#22D3EE"))
-                    views.setTextViewText(R.id.orbStatusText, "اتصال")
+                    views.setTextViewText(R.id.orbStatusText, tr("اتصال", "Connect", "Вкл"))
                     views.setTextColor(R.id.orbStatusText, Color.parseColor("#F1F5F9"))
-                    views.setTextViewText(R.id.orbSubText, selectedServer?.name ?: "سروری انتخاب نشده")
+                    views.setTextViewText(
+                        R.id.orbSubText,
+                        selectedServer?.name ?: tr("سروری انتخاب نشده", "No server", "Нет сервера")
+                    )
                 }
             }
 

@@ -50,8 +50,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonParser
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.ProtocolType
 import com.sourcvpn.app.data.model.ServerConfig
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SkyCyan
@@ -62,6 +64,13 @@ fun ConfigEditorScreen(
     onSave: (ServerConfig) -> Unit,
     onBack: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val lang = strings.language
+    fun tr(fa: String, en: String, ru: String): String = when (lang) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
+    }
     var name by remember(server.id) { mutableStateOf(server.name) }
     var address by remember(server.id) { mutableStateOf(server.address) }
     var portText by remember(server.id) { mutableStateOf(server.port.toString()) }
@@ -131,17 +140,17 @@ fun ConfigEditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "بازگشت")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
             }
             Spacer(Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "ویرایش کانفیگ",
+                    text = tr("ویرایش کانفیگ", "Edit Config", "Редактировать конфиг"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "تنظیمات کامل سرور و پارامترهای Xray",
+                    text = tr("تنظیمات کامل سرور و پارامترهای Xray", "Full server & Xray parameters", "Полные параметры сервера и Xray"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -169,16 +178,16 @@ fun ConfigEditorScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // 1. General & Identity Card
-            EditorSectionCard(title = "مشخصات اصلی سرور") {
+            EditorSectionCard(title = tr("مشخصات اصلی سرور", "Server Identity", "Основные параметры")) {
                 EditorRtlField(
-                    label = "ملاحظات (نام نمایشی)",
+                    label = tr("ملاحظات (نام نمایشی)", "Remarks (Display Name)", "Название (Remarks)"),
                     value = name,
                     onValueChange = { name = it }
                 )
 
                 if (server.protocol == ProtocolType.CUSTOM_JSON) {
                     EditorLtrField(
-                        label = "ساختار خام Xray Outbound JSON",
+                        label = tr("ساختار خام Xray Outbound JSON", "Raw Xray Outbound JSON", "Raw Xray Outbound JSON"),
                         value = rawOutboundJson,
                         onValueChange = { rawOutboundJson = it },
                         singleLine = false,
@@ -187,12 +196,12 @@ fun ConfigEditorScreen(
                     )
                 } else {
                     EditorLtrField(
-                        label = "نشانی (Address / Host)",
+                        label = tr("نشانی (Address / Host)", "Address / Host", "Адрес (Address / Host)"),
                         value = address,
                         onValueChange = { address = it }
                     )
                     EditorLtrField(
-                        label = "پورت (Port)",
+                        label = tr("پورت (Port)", "Port", "Порт (Port)"),
                         value = portText,
                         onValueChange = { portText = it.filter { ch -> ch.isDigit() } },
                         keyboardType = KeyboardType.Number
@@ -386,9 +395,9 @@ fun ConfigEditorScreen(
 
             // 2. Transport Card (Matching V2Box layout: شبکه، نوع head، ws host، ws path، finalMask)
             if (supportsTransport) {
-                EditorSectionCard(title = "انتقال (Transport)") {
+                EditorSectionCard(title = tr("انتقال (Transport)", "Transport", "Транспорт (Transport)")) {
                     EditorDropdownField(
-                        label = "شبکه (Network)",
+                        label = tr("شبکه (Network)", "Network", "Сеть (Network)"),
                         selectedValue = network,
                         options = listOf(
                             "tcp" to "tcp",
@@ -508,9 +517,9 @@ fun ConfigEditorScreen(
 
             // 3. Security / TLS / REALITY + Fragment Card
             if (supportsSecurity) {
-                EditorSectionCard(title = "امنیت و TLS") {
+                EditorSectionCard(title = tr("امنیت و TLS", "Security & TLS", "Безопасность и TLS")) {
                     EditorDropdownField(
-                        label = "TLS / امنیت",
+                        label = tr("TLS / امنیت", "TLS / Security", "TLS / Безопасность"),
                         selectedValue = security,
                         options = if (server.protocol == ProtocolType.HTTP) {
                             listOf("none" to "--- (خاموش)", "tls" to "tls")
@@ -595,7 +604,7 @@ fun ConfigEditorScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "تکه‌تکه کردن بسته اولیه TLS برای همین کانفیگ",
+                                    text = tr("تکه‌تکه کردن بسته اولیه TLS برای همین کانفیگ", "Split initial TLS packet for this config", "Фрагментация начального пакета TLS"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -640,7 +649,7 @@ fun ConfigEditorScreen(
                         false
                     }
                     if (!okJson) {
-                        validationError = "ساختار JSON واردشده معتبر نیست."
+                        validationError = tr("ساختار JSON واردشده معتبر نیست.", "Invalid JSON object.", "Некорректная структура JSON.")
                         return@Button
                     }
                     validationError = null
@@ -657,11 +666,11 @@ fun ConfigEditorScreen(
                 val cleanAddr = address.trim()
                 val parsedPort = portText.trim().toIntOrNull()
                 if (cleanAddr.isBlank()) {
-                    validationError = "نشانی سرور (Address) نمی‌تواند خالی باشد."
+                    validationError = tr("نشانی سرور (Address) نمی‌تواند خالی باشد.", "Server address cannot be empty.", "Адрес сервера не может быть пустым.")
                     return@Button
                 }
                 if (parsedPort == null || parsedPort !in 1..65535) {
-                    validationError = "پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد."
+                    validationError = tr("پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد.", "Port must be between 1 and 65535.", "Порт должен быть от 1 до 65535.")
                     return@Button
                 }
                 val cleanMask = finalMaskJson.trim()
@@ -672,7 +681,7 @@ fun ConfigEditorScreen(
                         false
                     }
                     if (!validMask) {
-                        validationError = "فرمت finalMask باید یک شیء JSON معتبر (با { ... }) باشد."
+                        validationError = tr("فرمت finalMask باید یک شیء JSON معتبر (با { ... }) باشد.", "finalMask must be a valid JSON object ({ ... }).", "finalMask должен быть JSON-объектом ({ ... }).")
                         return@Button
                     }
                 }
@@ -733,7 +742,7 @@ fun ConfigEditorScreen(
             Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "ذخیره تغییرات کانفیگ",
+                text = tr("ذخیره تغییرات کانفیگ", "Save Config Changes", "Сохранить изменения"),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
             )
         }

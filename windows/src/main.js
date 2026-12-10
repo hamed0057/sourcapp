@@ -82,20 +82,30 @@ function sendToRenderer(channel, payload) {
   }
 }
 
+function trWin(fa, en, ru) {
+  const lang = store ? store.getState()?.settings?.language || 'fa' : 'fa';
+  if (lang === 'en') return en;
+  if (lang === 'ru') return ru;
+  return fa;
+}
+
 function updateTrayMenu() {
   if (!tray) return;
   const status = xrayManager ? xrayManager.status : { state: 'DISCONNECTED' };
   const connected = ['CONNECTED_VERIFIED', 'CONNECTED_NO_TRAFFIC', 'CONNECTING', 'VERIFYING_TRAFFIC'].includes(status.state);
   const settings = store ? store.getState().settings : { connectionMode: 'system_proxy' };
   const mode = settings.connectionMode || 'system_proxy';
-  const serverName = status.activeServerName || store?.getSelectedServer()?.name || 'بدون سرور';
+  const serverName =
+    status.activeServerName ||
+    store?.getSelectedServer()?.name ||
+    trWin('بدون سرور', 'No server', 'Нет сервера');
 
   const statusText =
     status.state === 'CONNECTED_VERIFIED'
-      ? `متصل · ${serverName}`
+      ? `${trWin('متصل', 'Connected', 'Подключено')} · ${serverName}`
       : status.state === 'CONNECTING' || status.state === 'VERIFYING_TRAFFIC'
-        ? 'در حال اتصال...'
-        : 'قطع';
+        ? trWin('در حال اتصال...', 'Connecting...', 'Подключение...')
+        : trWin('قطع', 'Disconnected', 'Отключено');
 
   tray.setToolTip(`SourcVPN — ${statusText}`);
 
@@ -103,7 +113,9 @@ function updateTrayMenu() {
     { label: `SourcVPN (${statusText})`, enabled: false },
     { type: 'separator' },
     {
-      label: connected ? 'قطع اتصال VPN' : 'اتصال سریع VPN',
+      label: connected
+        ? trWin('قطع اتصال VPN', 'Disconnect VPN', 'Отключить VPN')
+        : trWin('اتصال سریع VPN', 'Quick Connect VPN', 'Быстрое подключение VPN'),
       click: () => {
         if (connected) {
           xrayManager.disconnect();
@@ -116,7 +128,7 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: 'حالت اتصال: پروکسی سیستم (System Proxy)',
+      label: trWin('حالت اتصال: پروکسی سیستم (System Proxy)', 'Mode: System Proxy', 'Режим: Системный прокси'),
       type: 'radio',
       checked: mode === 'system_proxy',
       click: async () => {
@@ -127,7 +139,7 @@ function updateTrayMenu() {
       }
     },
     {
-      label: 'حالت اتصال: کل سیستم و بازی‌ها (TUN)',
+      label: trWin('حالت اتصال: کل سیستم و بازی‌ها (TUN)', 'Mode: Full System & Games (TUN)', 'Режим: Вся система и игры (TUN)'),
       type: 'radio',
       checked: mode === 'tun',
       click: async () => {
@@ -138,9 +150,9 @@ function updateTrayMenu() {
       }
     },
     { type: 'separator' },
-    { label: 'باز کردن برنامه', click: () => showMainWindow() },
+    { label: trWin('باز کردن برنامه', 'Open SourcVPN', 'Открыть SourcVPN'), click: () => showMainWindow() },
     {
-      label: 'خروج کامل',
+      label: trWin('خروج کامل', 'Quit Completely', 'Выйти полностью'),
       click: async () => {
         isQuitting = true;
         if (xrayManager) await xrayManager.disconnect();
@@ -372,7 +384,16 @@ function registerIpcHandlers() {
     const sel = serverId
       ? state.servers.find((s) => s.id === serverId)
       : store.getSelectedServer();
-    if (!sel) return { ok: false, errorFa: 'ابتدا یک اشتراک یا کانفیگ اضافه کنید.' };
+    if (!sel) {
+      return {
+        ok: false,
+        errorFa: trWin(
+          'ابتدا یک اشتراک یا کانفیگ اضافه کنید.',
+          'Please add a subscription or config first.',
+          'Сначала добавьте подписку или конфиг.'
+        )
+      };
+    }
     const sub = state.subscriptions.find((s) => s.id === sel.subscriptionId);
     const targetId =
       sub && sub.isStaticIp && sub.pinnedServerId && state.servers.some((s) => s.id === sub.pinnedServerId)
@@ -414,13 +435,26 @@ function registerIpcHandlers() {
     store.updateSettings({ pendingAutoConnectTun: false });
     return {
       ok: false,
-      messageFa: 'اجرای با دسترسی مدیر لغو شد. برای فعال‌سازی TUN، پنجره تایید ویندوز (UAC) را تایید کنید.'
+      messageFa: trWin(
+        'اجرای با دسترسی مدیر لغو شد. برای فعال‌سازی TUN، پنجره تایید ویندوز (UAC) را تایید کنید.',
+        'Administrator relaunch cancelled. Approve the Windows UAC prompt to enable TUN.',
+        'Запуск от имени администратора отменён. Подтвердите запрос UAC для режима TUN.'
+      )
     };
   });
 
   ipcMain.handle('import-clipboard', async () => {
     const text = clipboard.readText() || '';
-    if (!text.trim()) return { success: false, messageFa: 'کلیپ‌بورد خالی است. ابتدا لینک اشتراک یا کانفیگ را کپی کنید.' };
+    if (!text.trim()) {
+      return {
+        success: false,
+        messageFa: trWin(
+          'کلیپ‌بورد خالی است. ابتدا لینک اشتراک یا کانفیگ را کپی کنید.',
+          'Clipboard is empty. Copy a subscription or config link first.',
+          'Буфер обмена пуст. Сначала скопируйте ссылку подписки или конфига.'
+        )
+      };
+    }
     const res = await store.importFromText(text, null, xrayManager.isLocalProxyReady());
     sendToRenderer('state-updated', store.getState());
     return res;
@@ -452,9 +486,17 @@ function registerIpcHandlers() {
     sendToRenderer('state-updated', store.getState());
     if (target && wasActive) {
       await xrayManager.connect(target.id);
-      return { ok: true, messageFa: `در حال اتصال به «${target.name}»...` };
+      return {
+        ok: true,
+        messageFa: trWin(`در حال اتصال به «${target.name}»...`, `Connecting to "${target.name}"...`, `Подключение к «${target.name}»...`)
+      };
     }
-    return { ok: true, messageFa: target ? `سرور «${target.name}» انتخاب شد.` : '' };
+    return {
+      ok: true,
+      messageFa: target
+        ? trWin(`سرور «${target.name}» انتخاب شد.`, `Selected server "${target.name}".`, `Выбран сервер «${target.name}».`)
+        : ''
+    };
   });
 
   ipcMain.handle('toggle-favorite', async (_e, serverId) => {
@@ -466,7 +508,7 @@ function registerIpcHandlers() {
   ipcMain.handle('rename-subscription', async (_e, { subId, name }) => {
     store.renameSubscription(subId, name);
     sendToRenderer('state-updated', store.getState());
-    return { ok: true, messageFa: 'نام اشتراک ذخیره شد.' };
+    return { ok: true, messageFa: trWin('نام اشتراک ذخیره شد.', 'Subscription renamed.', 'Название подписки сохранено.') };
   });
 
   ipcMain.handle('set-subscription-static-ip', async (_e, { subId, enabled }) => {
@@ -474,7 +516,9 @@ function registerIpcHandlers() {
     sendToRenderer('state-updated', store.getState());
     return {
       ok: true,
-      messageFa: enabled ? 'حفظ IP ثابت برای این اشتراک فعال شد.' : 'حفظ IP ثابت غیرفعال شد.'
+      messageFa: enabled
+        ? trWin('حفظ IP ثابت برای این اشتراک فعال شد.', 'Static IP lock enabled.', 'Защита статичного IP включена.')
+        : trWin('حفظ IP ثابت غیرفعال شد.', 'Static IP lock disabled.', 'Защита статичного IP отключена.')
     };
   });
 
@@ -484,21 +528,31 @@ function registerIpcHandlers() {
     }
     store.deleteSubscription(subId);
     sendToRenderer('state-updated', store.getState());
-    return { ok: true, messageFa: 'اشتراک حذف شد.' };
+    return { ok: true, messageFa: trWin('اشتراک حذف شد.', 'Subscription deleted.', 'Подписка удалена.') };
   });
 
   ipcMain.handle('update-server', async (_e, serverObj) => {
     const updated = store.updateServer(serverObj);
-    if (!updated) return { ok: false, messageFa: 'سرور مورد نظر یافت نشد.' };
+    if (!updated) return { ok: false, messageFa: trWin('سرور مورد نظر یافت نشد.', 'Server not found.', 'Сервер не найден.') };
     sendToRenderer('state-updated', store.getState());
     const wasActive =
       xrayManager.status.activeServerId === updated.id &&
       ['CONNECTED_VERIFIED', 'CONNECTED_NO_TRAFFIC', 'CONNECTING', 'VERIFYING_TRAFFIC'].includes(xrayManager.status.state);
     if (wasActive) {
       await xrayManager.connect(updated.id);
-      return { ok: true, messageFa: `تغییرات ذخیره شد؛ در حال اتصال مجدد به «${updated.name}»...` };
+      return {
+        ok: true,
+        messageFa: trWin(
+          `تغییرات ذخیره شد؛ در حال اتصال مجدد به «${updated.name}»...`,
+          `Saved; reconnecting to "${updated.name}"...`,
+          `Сохранено; переподключение к «${updated.name}»...`
+        )
+      };
     }
-    return { ok: true, messageFa: `تغییرات کانفیگ «${updated.name}» ذخیره شد.` };
+    return {
+      ok: true,
+      messageFa: trWin(`تغییرات کانفیگ «${updated.name}» ذخیره شد.`, `Config "${updated.name}" saved.`, `Конфиг «${updated.name}» сохранён.`)
+    };
   });
 
   ipcMain.handle('get-server-share-qr', async (_e, serverId) => {
@@ -596,7 +650,7 @@ function registerIpcHandlers() {
     }
     store.deleteServer(serverId);
     sendToRenderer('state-updated', store.getState());
-    return { ok: true, messageFa: 'سرور حذف شد.' };
+    return { ok: true, messageFa: trWin('سرور حذف شد.', 'Server deleted.', 'Сервер удалён.') };
   });
 
   ipcMain.handle('copy-text', async (_e, text) => {
@@ -634,12 +688,25 @@ function registerIpcHandlers() {
 
   ipcMain.handle('add-custom-direct-domain', async (_e, rawDomain) => {
     const norm = directBypass.normalizeDomainInput(rawDomain);
-    if (!norm) return { ok: false, messageFa: 'دامنه واردشده معتبر نیست (مثلاً bank.ir یا example.com).' };
+    if (!norm) {
+      return {
+        ok: false,
+        messageFa: trWin('دامنه واردشده معتبر نیست (مثلاً bank.ir یا example.com).', 'Invalid domain (e.g. bank.ir or example.com).', 'Некорректный домен (напр. example.com).')
+      };
+    }
     const current = store.getState().settings.customDirectDomains || [];
-    if (current.includes(norm)) return { ok: false, messageFa: 'این دامنه از قبل در لیست وجود دارد.' };
+    if (current.includes(norm)) {
+      return {
+        ok: false,
+        messageFa: trWin('این دامنه از قبل در لیست وجود دارد.', 'This domain is already in the list.', 'Этот домен уже добавлен.')
+      };
+    }
     store.updateSettings({ customDirectDomains: [norm, ...current] });
     sendToRenderer('state-updated', store.getState());
-    return { ok: true, messageFa: `دامنه ${norm} اضافه شد.` };
+    return {
+      ok: true,
+      messageFa: trWin(`دامنه ${norm} اضافه شد.`, `Added domain ${norm}.`, `Домен ${norm} добавлен.`)
+    };
   });
 
   ipcMain.handle('remove-custom-direct-domain', async (_e, domain) => {
@@ -673,7 +740,9 @@ function registerIpcHandlers() {
       return { ok: true, cancelled: true };
     }
     const servers = [...store.getState().servers];
-    if (servers.length === 0) return { ok: false, messageFa: 'سروری برای تست وجود ندارد.' };
+    if (servers.length === 0) {
+      return { ok: false, messageFa: trWin('سروری برای تست وجود ندارد.', 'No servers to test.', 'Нет серверов для проверки.') };
+    }
     isTestingAll = true;
     testingAllAborted = false;
     let done = 0;
@@ -708,7 +777,11 @@ function registerIpcHandlers() {
     const okCount = Object.values(results).filter((v) => v > 0).length;
     return {
       ok: true,
-      messageFa: `تست پایان یافت: ${okCount} از ${total} سرور پاسخ دادند.`
+      messageFa: trWin(
+        `تست پایان یافت: ${okCount} از ${total} سرور پاسخ دادند.`,
+        `Test complete: ${okCount} of ${total} servers responded.`,
+        `Тест завершён: ответили ${okCount} из ${total} серверов.`
+      )
     };
   });
 
@@ -718,7 +791,8 @@ function registerIpcHandlers() {
     const viaVpn = xrayManager.isLocalProxyReady();
     const label = xrayManager.status.activeServerName || store.getSelectedServer()?.name || '';
     const lang = store.getState().settings?.language || 'fa';
-    speedTestRunner.run(viaVpn, label, (res) => sendToRenderer('speed-test-update', res), lang);
+    const proxyPort = xrayManager.activeInternalHttpPort || LOCAL_HTTP_PORT;
+    speedTestRunner.run(viaVpn, label, (res) => sendToRenderer('speed-test-update', res), lang, proxyPort);
     return { ok: true };
   });
 
@@ -741,7 +815,14 @@ function registerIpcHandlers() {
         expectedPinnedLocationFa: st.exitLocationDisplayFa
       });
       sendToRenderer('state-updated', store.getState());
-      return { ok: true, messageFa: `موقعیت ثابت جدید (${st.exitLocationDisplayFa}) ذخیره شد.` };
+      return {
+        ok: true,
+        messageFa: trWin(
+          `موقعیت ثابت جدید (${st.exitLocationDisplayFa}) ذخیره شد.`,
+          'New static location saved.',
+          'Новая статичная локация сохранена.'
+        )
+      };
     }
     return { ok: false };
   });
@@ -761,12 +842,24 @@ function registerIpcHandlers() {
       return { ok: true, hasUpdate: true, ...res };
     }
     if (res && res.error) {
-      return { ok: false, hasUpdate: false, messageFa: 'بررسی نسخه جدید ناموفق بود. اتصال اینترنت را بررسی کنید.' };
+      return {
+        ok: false,
+        hasUpdate: false,
+        messageFa: trWin(
+          'بررسی نسخه جدید ناموفق بود. اتصال اینترنت را بررسی کنید.',
+          'Update check failed. Please check your internet connection.',
+          'Не удалось проверить обновления. Проверьте подключение.'
+        )
+      };
     }
     return {
       ok: true,
       hasUpdate: false,
-      messageFa: `شما در حال استفاده از آخرین نسخه SourcVPN (v${app.getVersion()}) هستید.`
+      messageFa: trWin(
+        `شما در حال استفاده از آخرین نسخه SourcVPN (v${app.getVersion()}) هستید.`,
+        `You are already on the latest SourcVPN (v${app.getVersion()}).`,
+        `У вас установлена последняя версия SourcVPN (v${app.getVersion()}).`
+      )
     };
   });
 

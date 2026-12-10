@@ -1487,18 +1487,18 @@ function bindEvents() {
     const btn = document.getElementById('relaunchAdminBtn');
     const prevText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'در انتظار تایید ویندوز (UAC)...';
+    btn.textContent = t('waitingUac');
     try {
       const res = await window.sourcApi.relaunchAdminTun();
       if (!res || !res.ok) {
         btn.disabled = false;
         btn.textContent = prevText;
-        showToast(res?.messageFa || 'اجرای مجدد با دسترسی مدیر انجام نشد.');
+        showToast(res?.messageFa || t('relaunchAdminBtn'));
       }
     } catch {
       btn.disabled = false;
       btn.textContent = prevText;
-      showToast('خطا در درخواست دسترسی مدیر.');
+      showToast(t('relaunchAdminBtn'));
     }
   };
 
@@ -1517,7 +1517,7 @@ function bindEvents() {
   document.getElementById('subImportClipBtn').onclick = handleImportClipboard;
   document.getElementById('subManualAddBtn').onclick = openManualDialog;
   document.getElementById('subRefreshAllBtn').onclick = async () => {
-    showToast('در حال به‌روزرسانی همه اشتراک‌ها...');
+    showToast(t('refreshingAll'));
     const res = await window.sourcApi.refreshAllSubscriptions();
     showToast(res.messageFa);
   };
@@ -1562,7 +1562,7 @@ function bindEvents() {
     const uri = document.getElementById('shareCfgUriBox').value;
     if (uri) {
       await window.sourcApi.copyText(uri);
-      showToast('لینک کانفیگ کپی شد.');
+      showToast(t('cfgLinkCopied'));
     }
   };
 
@@ -1690,7 +1690,7 @@ function bindEvents() {
   document.getElementById('runDiagBtn').onclick = () => window.sourcApi.runDiagnostics();
   document.getElementById('copyLogsBtn').onclick = async () => {
     await window.sourcApi.copyText(logs.join('\n'));
-    showToast('لاگ‌ها کپی شدند.');
+    showToast(t('logsCopied'));
   };
   document.getElementById('clearLogsBtn').onclick = () => window.sourcApi.clearLogs();
 
@@ -1707,7 +1707,7 @@ function bindEvents() {
     const d1 = document.getElementById('settingDns1').value.trim() || '1.1.1.1';
     const d2 = document.getElementById('settingDns2').value.trim() || '8.8.8.8';
     await window.sourcApi.updateSettings({ primaryDns: d1, secondaryDns: d2 });
-    showToast('تنظیمات DNS ذخیره شد.');
+    showToast(t('dnsSaved'));
   };
   document.getElementById('settingFragment').onchange = (e) =>
     window.sourcApi.updateSettings({ enableFragment: e.target.checked });
@@ -1889,7 +1889,8 @@ window.sourcApi.onSpeedTestUpdate((res) => {
   document.getElementById('stPingVal').textContent =
     res.pingMs != null ? `${toFa(res.pingMs)} / ${toFa(res.jitterMs || 0)} ms` : '—';
   document.getElementById('stProgressBar').style.width = `${Math.round((res.progress || 0) * 100)}%`;
-  setRichEmojiText(document.getElementById('stModeBadge'), res.exitLocationDisplayFa || res.serverLabel || t('speedTestTitle'));
+  const stBadgeLoc = localizedExitLocation(res.exitCountryCode, res.exitCityRaw, res.exitLocationDisplayFa);
+  setRichEmojiText(document.getElementById('stModeBadge'), stBadgeLoc || res.serverLabel || t('speedTestTitle'));
   const phaseMap = {
     PING: t('speedPhasePing'),
     DOWNLOAD: t('speedPhaseDown'),

@@ -152,6 +152,22 @@ async function checkDnsHealth(settings, lang) {
   };
 }
 
+function formatLocalizedExit(loc, lang) {
+  if (!loc) return '';
+  if (lang === 'fa') return loc.displayFa || '';
+  const cc = String(loc.countryCode || '').trim().toUpperCase();
+  let countryName = cc;
+  if (cc && cc !== 'UN' && cc.length === 2) {
+    try {
+      countryName = new Intl.DisplayNames([lang], { type: 'region' }).of(cc) || cc;
+    } catch {
+      countryName = cc;
+    }
+  }
+  const city = String(loc.cityRaw || '').trim();
+  return city ? `${countryName} · ${city}` : countryName;
+}
+
 async function runDiagnostics(xrayManager, store, onProgress) {
   const settings = store.getState().settings || {};
   const lang = settings.language || 'fa';
@@ -326,18 +342,20 @@ async function runDiagnostics(xrayManager, store, onProgress) {
   let passed = false;
   if (xrayManager.isLocalProxyReady() && xrayManager.status.activeServerId === server.id) {
     const start = Date.now();
-    const loc = await resolveExitLocation(true, LOCAL_HTTP_PORT);
+    const proxyPort = xrayManager.activeInternalHttpPort || LOCAL_HTTP_PORT;
+    const loc = await resolveExitLocation(true, proxyPort);
     if (loc) {
       passed = true;
       const ms = Math.max(1, Date.now() - start);
+      const locDisplay = formatLocalizedExit(loc, lang);
       steps[4] = {
         ...steps[4],
         status: 'PASSED',
         summaryFa: tr(
           lang,
-          `ترافیک با موفقیت عبور می‌کند · موقعیت: ${loc.displayFa} (${fmtNum(lang, ms)} ms).`,
-          `Traffic passes smoothly · Exit: ${loc.displayFa} (${ms} ms).`,
-          `Трафик проходит успешно · Локация: ${loc.displayFa} (${ms} ms).`
+          `ترافیک با موفقیت عبور می‌کند · موقعیت: ${locDisplay} (${fmtNum(lang, ms)} ms).`,
+          `Traffic passes smoothly · Exit: ${locDisplay} (${ms} ms).`,
+          `Трафик проходит успешно · Локация: ${locDisplay} (${ms} ms).`
         )
       };
     }

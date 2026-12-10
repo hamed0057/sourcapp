@@ -102,7 +102,7 @@
         <div class="sidebar-footer">
           <div id="adminBadge" class="admin-pill hidden" data-i18n="adminReady">دسترسی مدیر فعال · TUN آماده</div>
           <div class="version-line">
-            <span id="appVersionLabel">v3.6.1</span>
+            <span id="appVersionLabel">v3.6.2</span>
             <span>·</span>
             <span id="xrayVersionLabel">Xray-core</span>
           </div>
@@ -584,13 +584,13 @@
   <!-- Manual Add Modal -->
   <dialog id="manualImportDialog" class="modal-dialog">
     <form method="dialog" class="modal-box">
-      <h3>افزودن دستی اشتراک یا کانفیگ</h3>
-      <p class="muted small-label">لینک اشتراک (https://...) یا کانفیگ VLESS / VMess / Trojan / Hysteria2 / WireGuard / Shadowsocks / SOCKS / Xray JSON را وارد کنید.</p>
-      <textarea id="manualLinkInput" class="text-area" dir="ltr" rows="5" placeholder="https://... یا vless://... یا hy2://... یا wireguard://..."></textarea>
-      <input id="manualNameInput" type="text" class="text-input" placeholder="نام دلخواه اشتراک (اختیاری)" />
+      <h3 data-i18n="manualModalTitle">افزودن دستی اشتراک یا کانفیگ</h3>
+      <p class="muted small-label" data-i18n="manualModalDesc">لینک اشتراک (https://...) یا کانفیگ VLESS / VMess / Trojan / Hysteria2 / WireGuard / Shadowsocks / SOCKS / Xray JSON را وارد کنید.</p>
+      <textarea id="manualLinkInput" class="text-area" dir="ltr" rows="5" placeholder="https://... / vless://... / hy2://... / wireguard://..."></textarea>
+      <input id="manualNameInput" type="text" class="text-input" placeholder="Custom name (optional)" />
       <div class="modal-actions">
-        <button id="manualConfirmBtn" type="button" class="btn btn-primary btn-sm">افزودن</button>
-        <button type="submit" class="btn btn-outline btn-sm">انصراف</button>
+        <button id="manualConfirmBtn" type="button" class="btn btn-primary btn-sm" data-i18n="manualAddBtn">افزودن</button>
+        <button type="submit" class="btn btn-outline btn-sm" data-i18n="cancelBtn">انصراف</button>
       </div>
     </form>
   </dialog>
@@ -598,11 +598,11 @@
   <!-- Rename Subscription Modal -->
   <dialog id="renameSubDialog" class="modal-dialog">
     <form method="dialog" class="modal-box">
-      <h3>تغییر نام اشتراک</h3>
-      <input id="renameSubInput" type="text" class="text-input" placeholder="نام جدید اشتراک" />
+      <h3 data-i18n="renameModalTitle">تغییر نام اشتراک</h3>
+      <input id="renameSubInput" type="text" class="text-input" />
       <div class="modal-actions">
-        <button id="renameConfirmBtn" type="button" class="btn btn-primary btn-sm">ذخیره</button>
-        <button type="submit" class="btn btn-outline btn-sm">انصراف</button>
+        <button id="renameConfirmBtn" type="button" class="btn btn-primary btn-sm" data-i18n="saveBtn">ذخیره</button>
+        <button type="submit" class="btn btn-outline btn-sm" data-i18n="cancelBtn">انصراف</button>
       </div>
     </form>
   </dialog>
@@ -612,8 +612,8 @@
     <form method="dialog" class="modal-box config-editor-box">
       <div class="editor-head">
         <div>
-          <h3>ویرایش کانفیگ</h3>
-          <p class="muted small-label">ویرایش کامل پارامترهای اتصال و هسته Xray</p>
+          <h3 data-i18n="cfgEditTitle">ویرایش کانفیگ</h3>
+          <p class="muted small-label" data-i18n="cfgEditSub">ویرایش کامل پارامترهای اتصال و هسته Xray</p>
         </div>
         <span id="cfgEditProtoBadge" class="chip chip-cyan">VLESS</span>
       </div>
@@ -902,8 +902,8 @@
       </div>
 
       <div class="modal-actions">
-        <button id="cfgSaveBtn" type="button" class="btn btn-primary btn-sm">ذخیره تغییرات</button>
-        <button type="submit" class="btn btn-outline btn-sm">انصراف</button>
+        <button id="cfgSaveBtn" type="button" class="btn btn-primary btn-sm" data-i18n="cfgSaveBtn">ذخیره تغییرات</button>
+        <button type="submit" class="btn btn-outline btn-sm" data-i18n="cancelBtn">انصراف</button>
       </div>
     </form>
   </dialog>

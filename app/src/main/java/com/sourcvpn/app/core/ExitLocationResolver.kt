@@ -3,6 +3,7 @@ package com.sourcvpn.app.core
 import com.google.gson.JsonParser
 import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.util.CountryDetector
+import com.sourcvpn.app.vpn.VpnStateHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -269,7 +270,7 @@ object ExitLocationResolver {
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)
         if (viaLocalProxy) {
-            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", XrayConfigBuilder.LOCAL_HTTP_PORT)))
+            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", VpnStateHolder.activeLocalHttpPort)))
         }
         return builder.build()
     }

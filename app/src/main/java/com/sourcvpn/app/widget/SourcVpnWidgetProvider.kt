@@ -9,6 +9,8 @@ import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
 import com.sourcvpn.app.R
+import com.sourcvpn.app.core.ExitLocationResolver
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.VpnConnectionState
 import com.sourcvpn.app.util.JalaliCalendar
 
@@ -49,21 +51,32 @@ class SourcVpnWidgetProvider : AppWidgetProvider() {
             val status = snap.status
             val selectedServer = snap.selectedServer
             val selectedSub = snap.selectedSub
+            val lang = snap.language
+            val tr = { fa: String, en: String, ru: String -> SourcWidgetHelper.tr(lang, fa, en, ru) }
+            val loc = ExitLocationResolver.formatLocalizedExitLocation(
+                status.exitCountryCode,
+                status.exitCityRaw,
+                status.exitLocationDisplayFa,
+                lang
+            ).takeIf { it.isNotBlank() }
 
             when (status.state) {
                 VpnConnectionState.CONNECTED_VERIFIED -> {
-                    val loc = status.exitLocationDisplayFa?.takeIf { it.isNotBlank() }
-                    views.setTextViewText(R.id.widgetStatusText, if (loc != null) "متصل · $loc" else "متصل · ایمن")
+                    views.setTextViewText(
+                        R.id.widgetStatusText,
+                        if (loc != null) "${tr("متصل", "Connected", "Подключено")} · $loc"
+                        else tr("متصل · ایمن", "Connected · Secure", "Подключено · Защищено")
+                    )
                     views.setTextColor(R.id.widgetStatusText, Color.parseColor("#00E5B0"))
-                    views.setTextViewText(R.id.widgetToggleBtn, "قطع")
+                    views.setTextViewText(R.id.widgetToggleBtn, tr("قطع", "Stop", "Стоп"))
                     views.setTextColor(R.id.widgetToggleBtn, Color.parseColor("#FCA5A5"))
                     views.setInt(R.id.widgetToggleBtn, "setBackgroundResource", R.drawable.widget_btn_disconnect)
                 }
 
                 VpnConnectionState.CONNECTED_NO_TRAFFIC -> {
-                    views.setTextViewText(R.id.widgetStatusText, "متصل · بدون ترافیک")
+                    views.setTextViewText(R.id.widgetStatusText, tr("متصل · بدون ترافیک", "Connected · No Traffic", "Подключено · Нет трафика"))
                     views.setTextColor(R.id.widgetStatusText, Color.parseColor("#F59E0B"))
-                    views.setTextViewText(R.id.widgetToggleBtn, "قطع")
+                    views.setTextViewText(R.id.widgetToggleBtn, tr("قطع", "Stop", "Стоп"))
                     views.setTextColor(R.id.widgetToggleBtn, Color.parseColor("#FCA5A5"))
                     views.setInt(R.id.widgetToggleBtn, "setBackgroundResource", R.drawable.widget_btn_disconnect)
                 }
@@ -71,33 +84,40 @@ class SourcVpnWidgetProvider : AppWidgetProvider() {
                 VpnConnectionState.CONNECTING,
                 VpnConnectionState.VERIFYING_TRAFFIC,
                 VpnConnectionState.RECONNECTING_STATIC_IP -> {
-                    views.setTextViewText(R.id.widgetStatusText, "در حال اتصال...")
+                    views.setTextViewText(R.id.widgetStatusText, tr("در حال اتصال...", "Connecting...", "Подключение..."))
                     views.setTextColor(R.id.widgetStatusText, Color.parseColor("#22D3EE"))
-                    views.setTextViewText(R.id.widgetToggleBtn, "لغو")
+                    views.setTextViewText(R.id.widgetToggleBtn, tr("لغو", "Cancel", "Отмена"))
                     views.setTextColor(R.id.widgetToggleBtn, Color.parseColor("#FDE68A"))
                     views.setInt(R.id.widgetToggleBtn, "setBackgroundResource", R.drawable.widget_btn_busy)
                 }
 
                 VpnConnectionState.DISCONNECTED,
                 VpnConnectionState.ERROR -> {
-                    views.setTextViewText(R.id.widgetStatusText, "SourcVPN · قطع")
+                    views.setTextViewText(R.id.widgetStatusText, tr("SourcVPN · قطع", "SourcVPN · Off", "SourcVPN · Выкл"))
                     views.setTextColor(R.id.widgetStatusText, Color.parseColor("#F1F5F9"))
-                    views.setTextViewText(R.id.widgetToggleBtn, "اتصال")
+                    views.setTextViewText(R.id.widgetToggleBtn, tr("اتصال", "Connect", "Вкл"))
                     views.setTextColor(R.id.widgetToggleBtn, Color.parseColor("#04221B"))
                     views.setInt(R.id.widgetToggleBtn, "setBackgroundResource", R.drawable.widget_btn_connect)
                 }
             }
 
-            val srvName = status.activeServerName.ifBlank { selectedServer?.name ?: "سروری انتخاب نشده" }
+            val srvName = status.activeServerName.ifBlank {
+                selectedServer?.name ?: tr("سروری انتخاب نشده", "No server selected", "Сервер не выбран")
+            }
             views.setTextViewText(R.id.widgetServerText, srvName)
 
             if (selectedSub != null && !selectedSub.isStandalone && (selectedSub.totalBytes > 0L || selectedSub.expireTimestampSeconds > 0L)) {
                 val parts = mutableListOf<String>()
                 if (selectedSub.totalBytes > 0L) {
-                    parts += "${JalaliCalendar.formatDataSizeShort(selectedSub.remainingBytes)} باقی‌مانده"
+                    val remSize = JalaliCalendar.formatDataSizeShort(selectedSub.remainingBytes, lang)
+                    parts += when (lang) {
+                        AppLanguage.EN -> "$remSize left"
+                        AppLanguage.RU -> "Осталось $remSize"
+                        AppLanguage.FA -> "$remSize باقی‌مانده"
+                    }
                 }
                 if (selectedSub.expireTimestampSeconds > 0L) {
-                    parts += JalaliCalendar.formatRemainingDays(selectedSub.expireTimestampSeconds)
+                    parts += JalaliCalendar.formatRemainingDays(selectedSub.expireTimestampSeconds, language = lang)
                 }
                 views.setTextViewText(R.id.widgetQuotaText, parts.joinToString(" · "))
                 val isLow = JalaliCalendar.isExpired(selectedSub.expireTimestampSeconds) ||

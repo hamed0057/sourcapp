@@ -518,7 +518,7 @@ fun SubscriptionsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = sub.name,
+                        text = strings.localizeSubscriptionName(sub.name, sub.isStandalone, sub.isCustomName),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -847,18 +847,7 @@ private fun SubscriptionCard(
                 }
 
                 if (!subscription.isStandalone) {
-                    Spacer(Modifier.width(4.dp))
-                    IconButton(
-                        onClick = onShareSubQr,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.QrCode2,
-                            contentDescription = strings.menuSubQrCode,
-                            tint = SkyCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Spacer(Modifier.width(6.dp))
                     FilledTonalButton(
                         onClick = onRefresh,
                         enabled = !isRefreshing,

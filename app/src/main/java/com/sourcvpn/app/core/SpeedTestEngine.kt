@@ -243,7 +243,7 @@ object SpeedTestEngine {
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
         if (viaVpn) {
-            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", XrayConfigBuilder.LOCAL_HTTP_PORT)))
+            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", VpnStateHolder.activeLocalHttpPort)))
         }
         return builder.build()
     }

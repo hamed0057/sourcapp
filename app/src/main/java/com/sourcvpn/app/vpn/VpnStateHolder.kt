@@ -1,5 +1,6 @@
 package com.sourcvpn.app.vpn
 
+import com.sourcvpn.app.core.XrayConfigBuilder
 import com.sourcvpn.app.data.model.LanShareRuntimeStats
 import com.sourcvpn.app.data.model.VpnConnectionState
 import com.sourcvpn.app.data.model.VpnRuntimeStatus
@@ -19,6 +20,9 @@ object VpnStateHolder {
     private val _lanShareStats = MutableStateFlow(LanShareRuntimeStats())
     val lanShareStats: StateFlow<LanShareRuntimeStats> = _lanShareStats.asStateFlow()
 
+    @Volatile
+    var activeLocalHttpPort: Int = XrayConfigBuilder.LOCAL_HTTP_PORT
+
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
 
@@ -33,6 +37,7 @@ object VpnStateHolder {
     }
 
     fun setDisconnected(errorFa: String? = null) {
+        activeLocalHttpPort = XrayConfigBuilder.LOCAL_HTTP_PORT
         _lanShareStats.value = LanShareRuntimeStats(isRelayRunning = false)
         _status.value = VpnRuntimeStatus(
             state = if (errorFa != null) VpnConnectionState.ERROR else VpnConnectionState.DISCONNECTED,

@@ -190,6 +190,7 @@ class XrayManager extends EventEmitter {
     this.lastRxBytes = 0;
     this.lastStatsTime = 0;
     this.logs = [];
+    this.activeInternalHttpPort = LOCAL_HTTP_PORT;
     this.status = this.makeDisconnectedStatus();
     this.lanRelay = new LanShareRelay();
     this.lanRelay.on('stats', (stats) => this.emit('lan-share-stats', stats));
@@ -413,6 +414,8 @@ class XrayManager extends EventEmitter {
         if (this.proc === child) {
           this.proc = null;
           this.stopStatsPolling();
+          await this.lanRelay.stop();
+          this.activeInternalHttpPort = LOCAL_HTTP_PORT;
           await windowsProxy.disableSystemProxy();
           if (gen === this.sessionGen && !this.userRequestedStop && this.status.state !== 'DISCONNECTED') {
             const wasRunningLong = this.status.connectedSinceMillis > 0 && Date.now() - this.status.connectedSinceMillis > 8000;
@@ -440,6 +443,7 @@ class XrayManager extends EventEmitter {
 
       // Wait for internal HTTP port to listen (TUN creation takes slightly longer on Windows)
       const internalHttpPort = getInternalHttpPort(state.settings);
+      this.activeInternalHttpPort = internalHttpPort;
       await this.waitForLocalPort(internalHttpPort, mode === 'tun' ? 6000 : 3500, child);
       if (gen !== this.sessionGen || this.proc !== child) return { ok: false };
 
@@ -644,6 +648,7 @@ class XrayManager extends EventEmitter {
   async stopCoreOnly() {
     this.stopStatsPolling();
     await this.lanRelay.stop();
+    this.activeInternalHttpPort = LOCAL_HTTP_PORT;
     await windowsProxy.disableSystemProxy();
     if (this.proc) {
       const p = this.proc;
@@ -696,6 +701,7 @@ class XrayManager extends EventEmitter {
     }
     this.stopStatsPolling();
     this.lanRelay.stopSync();
+    this.activeInternalHttpPort = LOCAL_HTTP_PORT;
     windowsProxy.disableSystemProxySync();
     if (this.proc) {
       try {

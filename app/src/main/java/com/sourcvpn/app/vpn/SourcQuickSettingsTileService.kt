@@ -13,6 +13,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.sourcvpn.app.MainActivity
 import com.sourcvpn.app.R
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.VpnConnectionState
 import com.sourcvpn.app.data.model.VpnRuntimeStatus
 import com.sourcvpn.app.data.repository.SourcRepository
@@ -130,6 +131,7 @@ class SourcQuickSettingsTileService : TileService() {
         val tile = qsTile ?: return
         val repo = SourcRepository.getInstance(applicationContext)
         val persisted = repo.state.value
+        val lang = persisted.settings.language
         val selectedServer = persisted.servers.firstOrNull { it.id == persisted.selectedServerId }
             ?: persisted.servers.firstOrNull()
 
@@ -140,14 +142,14 @@ class SourcQuickSettingsTileService : TileService() {
             VpnConnectionState.CONNECTED_VERIFIED -> {
                 tile.state = Tile.STATE_ACTIVE
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = status.activeServerName.ifBlank { "متصل" }
+                    tile.subtitle = status.activeServerName.ifBlank { tr(lang, "متصل", "Connected", "Подключено") }
                 }
             }
 
             VpnConnectionState.CONNECTED_NO_TRAFFIC -> {
                 tile.state = Tile.STATE_ACTIVE
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "بدون ترافیک"
+                    tile.subtitle = tr(lang, "بدون ترافیک", "No Traffic", "Нет трафика")
                 }
             }
 
@@ -156,7 +158,7 @@ class SourcQuickSettingsTileService : TileService() {
             VpnConnectionState.RECONNECTING_STATIC_IP -> {
                 tile.state = Tile.STATE_ACTIVE
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "در حال اتصال..."
+                    tile.subtitle = tr(lang, "در حال اتصال...", "Connecting...", "Подключение...")
                 }
             }
 
@@ -164,7 +166,7 @@ class SourcQuickSettingsTileService : TileService() {
             VpnConnectionState.ERROR -> {
                 tile.state = Tile.STATE_INACTIVE
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = selectedServer?.name ?: "قطع"
+                    tile.subtitle = selectedServer?.name ?: tr(lang, "قطع", "Disconnected", "Отключено")
                 }
             }
         }
@@ -189,7 +191,14 @@ class SourcQuickSettingsTileService : TileService() {
          * Prompts the Android 13+ system dialog to pin the SourcVPN tile to Quick Settings,
          * or returns clear Persian guidance on older Android versions.
          */
+        private fun tr(lang: AppLanguage, fa: String, en: String, ru: String): String = when (lang) {
+            AppLanguage.EN -> en
+            AppLanguage.RU -> ru
+            AppLanguage.FA -> fa
+        }
+
         fun requestPinQuickSettingsTile(context: Context, onMessage: (String) -> Unit) {
+            val lang = SourcRepository.getInstance(context.applicationContext).state.value.settings.language
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val sbm = context.getSystemService(StatusBarManager::class.java)
                 if (sbm != null) {
@@ -204,13 +213,13 @@ class SourcQuickSettingsTileService : TileService() {
                         ) { resultCode ->
                             when (resultCode) {
                                 StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ->
-                                    onMessage("دکمه SourcVPN به نوار وضعیت گوشی اضافه شد.")
+                                    onMessage(tr(lang, "دکمه SourcVPN به نوار وضعیت گوشی اضافه شد.", "SourcVPN tile added to Quick Settings.", "Кнопка SourcVPN добавлена в шторку."))
                                 StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ->
-                                    onMessage("دکمه SourcVPN از قبل در نوار وضعیت گوشی شما وجود دارد.")
+                                    onMessage(tr(lang, "دکمه SourcVPN از قبل در نوار وضعیت گوشی شما وجود دارد.", "SourcVPN tile is already in Quick Settings.", "Кнопка SourcVPN уже есть в шторке."))
                                 StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED ->
-                                    onMessage("افزودن دکمه لغو شد.")
+                                    onMessage(tr(lang, "افزودن دکمه لغو شد.", "Tile addition cancelled.", "Добавление кнопки отменено."))
                                 else ->
-                                    onMessage("از بخش ویرایش نوار وضعیت گوشی می‌توانید دکمه SourcVPN را اضافه کنید.")
+                                    onMessage(tr(lang, "از بخش ویرایش نوار وضعیت گوشی می‌توانید دکمه SourcVPN را اضافه کنید.", "You can add the SourcVPN tile from the Quick Settings edit menu.", "Добавьте SourcVPN через редактирование шторки."))
                             }
                         }
                         return
@@ -218,7 +227,14 @@ class SourcQuickSettingsTileService : TileService() {
                     }
                 }
             }
-            onMessage("نوار وضعیت بالای گوشی را پایین بکشید، دکمه ویرایش (مداد) را بزنید و دکمه SourcVPN را اضافه کنید.")
+            onMessage(
+                tr(
+                    lang,
+                    "نوار وضعیت بالای گوشی را پایین بکشید، دکمه ویرایش (مداد) را بزنید و دکمه SourcVPN را اضافه کنید.",
+                    "Swipe down the notification shade, tap Edit (pencil icon), and drag SourcVPN into Quick Settings.",
+                    "Откройте шторку уведомлений, нажмите «Изменить» и добавьте плитку SourcVPN."
+                )
+            )
         }
     }
 }

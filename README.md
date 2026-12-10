@@ -7,7 +7,7 @@
 <h1 align="center">SourcVPN — کلاینت امن و پرسرعت Xray برای اندروید و ویندوز</h1>
 
 <p align="center">
-  <strong>نسخه فعلی: v3.6.1</strong> &nbsp;|&nbsp;
+  <strong>نسخه فعلی: v3.6.2</strong> &nbsp;|&nbsp;
   <strong>اندروید ۱۰ تا ۱۶</strong> &nbsp;|&nbsp;
   <strong>ویندوز ۱۰ و ۱۱ (۶۴ و ۳۲ بیتی)</strong> &nbsp;|&nbsp;
   <strong>هسته Xray-core v26</strong> &nbsp;|&nbsp;
@@ -20,7 +20,7 @@
 
 ---
 
-## دانلود مستقیم نسخه v3.6.1
+## دانلود مستقیم نسخه v3.6.2
 
 ### 📱 نسخه اندروید (Android 10 تا 16)
 
@@ -28,9 +28,9 @@
 
 | فایل دانلود | مناسب برای | توضیح |
 | :--- | :--- | :--- |
-| [**`SourcVPN-v3.6.1-arm64-v8a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-v3.6.1-arm64-v8a.apk) | **اکثر گوشی‌های جدید (۶۴ بیتی) — پیشنهادی** | سبک‌تر، سریع‌تر و سازگار با اندروید ۱۰ تا ۱۶ (از جمله تراز 16KB) |
-| [**`SourcVPN-v3.6.1-armeabi-v7a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-v3.6.1-armeabi-v7a.apk) | گوشی‌های قدیمی‌تر (۳۲ بیتی) | مخصوص دستگاه‌های با پردازنده ۳۲ بیتی |
-| [**`SourcVPN-v3.6.1-universal.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-v3.6.1-universal.apk) | **همه گوشی‌ها و شبیه‌سازها (جامع)** | شامل تمام معماری‌ها؛ در صورت نصب نشدن نسخه‌های بالا از این فایل استفاده کنید |
+| [**`SourcVPN-v3.6.2-arm64-v8a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-v3.6.2-arm64-v8a.apk) | **اکثر گوشی‌های جدید (۶۴ بیتی) — پیشنهادی** | سبک‌تر، سریع‌تر و سازگار با اندروید ۱۰ تا ۱۶ (از جمله تراز 16KB) |
+| [**`SourcVPN-v3.6.2-armeabi-v7a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-v3.6.2-armeabi-v7a.apk) | گوشی‌های قدیمی‌تر (۳۲ بیتی) | مخصوص دستگاه‌های با پردازنده ۳۲ بیتی |
+| [**`SourcVPN-v3.6.2-universal.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-v3.6.2-universal.apk) | **همه گوشی‌ها و شبیه‌سازها (جامع)** | شامل تمام معماری‌ها؛ در صورت نصب نشدن نسخه‌های بالا از این فایل استفاده کنید |
 
 ---
 
@@ -40,10 +40,10 @@
 
 | فایل دانلود | نوع نسخه و معماری | توضیح |
 | :--- | :--- | :--- |
-| [**`SourcVPN-Windows-v3.6.1-Setup-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-Windows-v3.6.1-Setup-x64.exe) | **نصبی — ۶۴ بیتی (پیشنهادی)** | نصب کامل با میان‌بر دسکتاپ، منوی استارت و امکان اجرای خودکار با ویندوز |
-| [**`SourcVPN-Windows-v3.6.1-Portable-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-Windows-v3.6.1-Portable-x64.exe) | **پرتابل — ۶۴ بیتی (بدون نصب)** | تک‌فایل آماده اجرا روی ویندوز ۶۴ بیتی بدون نیاز به نصب |
-| [**`SourcVPN-Windows-v3.6.1-Setup-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-Windows-v3.6.1-Setup-x86.exe) | **نصبی — ۳۲ بیتی (`x86`)** | مخصوص سیستم‌ها و لپ‌تاپ‌های قدیمی‌تر با ویندوز ۳۲ بیتی |
-| [**`SourcVPN-Windows-v3.6.1-Portable-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.1/SourcVPN-Windows-v3.6.1-Portable-x86.exe) | **پرتابل — ۳۲ بیتی (`x86`)** | تک‌فایل بدون نصب مخصوص ویندوز ۳۲ بیتی |
+| [**`SourcVPN-Windows-v3.6.2-Setup-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-Windows-v3.6.2-Setup-x64.exe) | **نصبی — ۶۴ بیتی (پیشنهادی)** | نصب کامل با میان‌بر دسکتاپ، منوی استارت و امکان اجرای خودکار با ویندوز |
+| [**`SourcVPN-Windows-v3.6.2-Portable-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-Windows-v3.6.2-Portable-x64.exe) | **پرتابل — ۶۴ بیتی (بدون نصب)** | تک‌فایل آماده اجرا روی ویندوز ۶۴ بیتی بدون نیاز به نصب |
+| [**`SourcVPN-Windows-v3.6.2-Setup-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-Windows-v3.6.2-Setup-x86.exe) | **نصبی — ۳۲ بیتی (`x86`)** | مخصوص سیستم‌ها و لپ‌تاپ‌های قدیمی‌تر با ویندوز ۳۲ بیتی |
+| [**`SourcVPN-Windows-v3.6.2-Portable-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v3.6.2/SourcVPN-Windows-v3.6.2-Portable-x86.exe) | **پرتابل — ۳۲ بیتی (`x86`)** | تک‌فایل بدون نصب مخصوص ویندوز ۳۲ بیتی |
 
 ---
 
@@ -145,7 +145,7 @@
 ## 📖 راهنمای نصب و استفاده سریع
 
 ### راهنمای اندروید
-1. فایل **`SourcVPN-v3.6.1-arm64-v8a.apk`** (یا در صورت نیاز `universal`) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و نصب کنید.
+1. فایل **`SourcVPN-v3.6.2-arm64-v8a.apk`** (یا در صورت نیاز `universal`) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و نصب کنید.
 2. لینک اشتراک یا کانفیگ خود را کپی کنید، برنامه را باز کرده و دکمه **«افزودن از کلیپ‌بورد»** (یا **اسکن QR**) را بزنید.
 3. دکمه بزرگ **اتصال** را لمس کنید و در اولین اتصال دسترسی `VPN` اندروید را تایید نمایید.
 4. برای جلوگیری از قطع شدن اتصال توسط مدیریت باتری گوشی (به‌ویژه شیائومی و سامسونگ)، وارد **تنظیمات ← زبان، ظاهر و حریم خصوصی ← بهینه‌سازی باتری** شوید و برنامه را بدون محدودیت تنظیم کنید.
@@ -153,7 +153,7 @@
 6. اگر روی اینترنت موبایل با افت سرعت مواجه شدید، در **تنظیمات ← ابزارها و عیب‌یابی ← آموزش تنظیم APN موبایل** مطمئن شوید `APN protocol` و `APN roaming protocol` روی **`IPv4/IPv6`** تنظیم شده‌اند.
 
 ### راهنمای ویندوز
-1. یکی از فایل‌های **`SourcVPN-Windows-v3.6.1-Setup-x64.exe`** (نصبی ۶۴ بیتی) یا **`SourcVPN-Windows-v3.6.1-Portable-x64.exe`** (پرتابل ۶۴ بیتی) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و اجرا کنید *(برای سیستم‌های ۳۲ بیتی از نسخه‌های `x86` استفاده کنید)*.
+1. یکی از فایل‌های **`SourcVPN-Windows-v3.6.2-Setup-x64.exe`** (نصبی ۶۴ بیتی) یا **`SourcVPN-Windows-v3.6.2-Portable-x64.exe`** (پرتابل ۶۴ بیتی) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و اجرا کنید *(برای سیستم‌های ۳۲ بیتی از نسخه‌های `x86` استفاده کنید)*.
    - *نکته:* اگر پیام محافظت **Windows SmartScreen** نمایش داده شد، روی **More info** (اطلاعات بیشتر) و سپس **Run anyway** کلیک کنید.
 2. لینک اشتراک یا کانفیگ خود را کپی کرده و روی **«افزودن از کلیپ‌بورد»** کلیک کنید.
 3. برای وب‌گردی و تلگرام حالت **پروکسی سیستم (System Proxy)** به‌صورت پیش‌فرض فعال و آماده است.
@@ -162,6 +162,15 @@
 ---
 
 ## 🗒️ تاریخچه نسخه‌ها (Changelog)
+
+### نسخه `v3.6.2`
+- **خلوت‌تر شدن کارت اشتراک‌ها (اندروید):** حذف آیکون اضافی بارکد QR از ردیف اصلی کارت هر اشتراک (گزینه «نمایش کد QR اشتراک» همچنان به‌صورت مرتب داخل منوی سه‌نقطه `⋮` در دسترس است).
+- **پایداری بیشتر رله اشتراک‌گذاری VPN و پروکسی سیستم (اندروید و ویندوز):**
+  - بهینه‌سازی مدیریت سوکت‌های نیمه‌بسته در رله LAN Share برای تشخیص سریع‌تر وضعیت `متصل / آماده‌باش` و جلوگیری از ماندگاری سوکت‌های بلااستفاده.
+  - اتصال مستقیم تست سرعت، عیب‌یابی و آپدیت اشتراک به پورت داخلی Xray بدون عبور اضافه از رله LAN Share.
+  - فیلتر کامل رنج IP تونل VPN (`10.10.14.x`) در تشخیص خودکار IP شبکه اندروید.
+  - پاک‌سازی ایمن پروکسی سیستم ویندوز برای هر دو پورت `10809` و `10829` در شروع برنامه و توقف خودکار رله LAN در صورت خروج ناگهانی هسته.
+- **تکمیل یکپارچه ۳ زبان (فارسی، انگلیسی و روسی) در کل سیستم:** بومی‌سازی کامل نوتیفیکیشن اندروید، کاشی نوار وضعیت (Quick Settings Tile)، هر ۴ مدل ویجت صفحه اصلی با بروزرسانی خودکار هنگام تغییر زبان، منوی System Tray ویندوز، صفحه ویرایشگر کانفیگ و پیام‌های راهنمای برنامه.
 
 ### نسخه `v3.6.1`
 - **نمایش زنده دستگاه‌های متصل و میزان مصرف در اشتراک‌گذاری VPN (اندروید و ویندوز):** وقتی دستگاهی با موفقیت به پروکسی اشتراک‌گذاری‌شده وصل می‌شود، آدرس IP، وضعیت اتصال (`متصل / آماده‌باش`)، پروتکل (`HTTP / SOCKS5`)، حجم دقیق دانلود و آپلود، سرعت لحظه‌ای، مجموع مصرف اشتراک‌گذاری‌شده و دکمه **«صفر کردن آمار»** به‌صورت زنده نمایش داده می‌شوند *(بدون نیاز به هیچ دسترسی اضافی در گوگل‌پلی)*.

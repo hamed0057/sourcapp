@@ -29,8 +29,9 @@ object LanIpDetector {
                 val iface = ifaces.nextElement() ?: continue
                 if (!iface.isUp || iface.isLoopback || iface.isVirtual) continue
                 val name = iface.name.orEmpty().lowercase()
-                if (name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("rmnet") ||
-                    name.startsWith("ccmni") || name.startsWith("dummy") || name.startsWith("lo")
+                if (name.startsWith("tun") || name.startsWith("vpn") || name.startsWith("ppp") ||
+                    name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("dummy") ||
+                    name.startsWith("lo")
                 ) {
                     continue
                 }
@@ -40,7 +41,7 @@ object LanIpDetector {
                     val addr = addrs.nextElement()
                     if (addr !is Inet4Address || addr.isLoopbackAddress || addr.isLinkLocalAddress) continue
                     val ip = addr.hostAddress?.trim().orEmpty()
-                    if (ip.isBlank() || ip.startsWith("10.10.10.")) continue // skip our own TUN subnet
+                    if (ip.isBlank() || ip.startsWith("10.10.14.") || ip.startsWith("10.10.10.") || ip.startsWith("172.19.0.")) continue // skip VPN TUN subnets
                     if (!isPrivateIpv4(ip)) continue
 
                     val kind = classifyInterface(name, ip)

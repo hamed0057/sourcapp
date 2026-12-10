@@ -23,6 +23,7 @@ import com.sourcvpn.app.MainActivity
 import com.sourcvpn.app.R
 import com.sourcvpn.app.core.ExitLocationResolver
 import com.sourcvpn.app.core.XrayConfigBuilder
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.AppSettings
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.VpnConnectionState
@@ -85,9 +86,15 @@ class SourcVpnService : VpnService() {
                     // Set a calm static notification once so SystemUI isn't woken up during Doze
                     val st = VpnStateHolder.status.value
                     if (st.state == VpnConnectionState.CONNECTED_VERIFIED) {
-                        val loc = st.exitLocationDisplayFa ?: "عبور ترافیک تایید شد"
+                        val lang = currentSettings.language
+                        val loc = ExitLocationResolver.formatLocalizedExitLocation(
+                            st.exitCountryCode,
+                            st.exitCityRaw,
+                            st.exitLocationDisplayFa,
+                            lang
+                        ).ifBlank { tr(lang, "عبور ترافیک تایید شد", "Traffic verified", "Трафик подтверждён") }
                         updateNotification(
-                            title = "متصل · ${st.activeServerName}",
+                            title = "${tr(lang, "متصل", "Connected", "Подключено")} · ${st.activeServerName}",
                             body = loc
                         )
                     }
@@ -149,10 +156,16 @@ class SourcVpnService : VpnService() {
 
                 val sub = state.subscriptions.firstOrNull { it.id == targetServer.subscriptionId }
                 val staticLocked = (sub?.isStaticIp == true) || state.settings.staticIpAutoReconnect
+                currentSettings = state.settings
+                val lang = state.settings.language
 
                 startForegroundSafe(
-                    title = "در حال اتصال به ${targetServer.name}",
-                    body = if (staticLocked) "حالت IP ثابت (کشور و شهر ثابت) فعال است" else "راه‌اندازی هسته Xray..."
+                    title = "${tr(lang, "در حال اتصال به", "Connecting to", "Подключение к")} ${targetServer.name}",
+                    body = if (staticLocked) {
+                        tr(lang, "حالت IP ثابت (کشور و شهر ثابت) فعال است", "Static IP lock active", "Защита статик IP активна")
+                    } else {
+                        tr(lang, "راه‌اندازی هسته Xray...", "Starting Xray core...", "Запуск ядра Xray...")
+                    }
                 )
 
                 val gen = sessionGeneration.incrementAndGet()
@@ -245,6 +258,7 @@ class SourcVpnService : VpnService() {
 
                 val controller = Libv2ray.newCoreController(callback)
                 coreController = controller
+                VpnStateHolder.activeLocalHttpPort = XrayConfigBuilder.internalHttpPort(settings)
                 controller.startLoop(xrayConfigJson, 0)
 
                 if (settings.lanProxyShareEnabled) {
@@ -282,9 +296,10 @@ class SourcVpnService : VpnService() {
                         statusDetailFa = "در حال بررسی عبور واقعی ترافیک و موقعیت سرور..."
                     )
                 }
+                val lang = settings.language
                 updateNotification(
-                    title = "در حال بررسی ترافیک · ${server.name}",
-                    body = "تایید عبور ترافیک از سرور انتخاب‌شده..."
+                    title = "${tr(lang, "در حال بررسی ترافیک", "Verifying traffic", "Проверка трафика")} · ${server.name}",
+                    body = tr(lang, "تایید عبور ترافیک از سرور انتخاب‌شده...", "Verifying encrypted tunnel...", "Проверка туннеля...")
                 )
 
                 // Always monitor physical network handoffs (Wi-Fi <-> 4G/5G) so long sessions auto-recover seamlessly
@@ -490,15 +505,23 @@ class SourcVpnService : VpnService() {
                         }
                     )
                 }
+                val lang = settings.language
+                val locLocalized = ExitLocationResolver.formatLocalizedExitLocation(
+                    exitLocation?.countryCode,
+                    exitLocation?.cityRaw,
+                    locDisplay,
+                    lang
+                ).ifBlank { tr(lang, "عبور ترافیک تایید شد", "Traffic verified", "Трафик подтверждён") }
                 updateNotification(
-                    title = "متصل · ${server.name}",
+                    title = "${tr(lang, "متصل", "Connected", "Подключено")} · ${server.name}",
                     body = buildString {
-                        if (staticIpLocked) append("موقعیت ثابت · ")
-                        append(locDisplay ?: "عبور ترافیک تایید شد")
+                        if (staticIpLocked) append(tr(lang, "موقعیت ثابت · ", "Static IP · ", "Статик IP · "))
+                        append(locLocalized)
                     }
                 )
                 SourcQuickSettingsTileService.requestTileRefresh(applicationContext)
             } else {
+                val lang = settings.language
                 VpnStateHolder.appendLog("Connected to TUN, but traffic verification failed!")
                 VpnStateHolder.updateStatus {
                     it.copy(
@@ -507,8 +530,8 @@ class SourcVpnService : VpnService() {
                     )
                 }
                 updateNotification(
-                    title = "هشدار بدون ترافیک · ${server.name}",
-                    body = "ترافیک از سرور عبور نمی‌کند — «چرا وصل نمی‌شم؟» را بزنید"
+                    title = "${tr(lang, "هشدار بدون ترافیک", "No Traffic Warning", "Нет трафика")} · ${server.name}",
+                    body = tr(lang, "ترافیک از سرور عبور نمی‌کند — عیب‌یابی را اجرا کنید", "No tunnel traffic — run Diagnostics", "Трафик не проходит — запустите диагностику")
                 )
                 SourcQuickSettingsTileService.requestTileRefresh(applicationContext)
             }
@@ -692,9 +715,16 @@ class SourcVpnService : VpnService() {
                             (now - lastNotificationUpdateMs) >= 4000L
                         ) {
                             lastNotificationUpdateMs = now
-                            val locPrefix = st.exitLocationDisplayFa?.let { "$it · " }.orEmpty()
+                            val lang = currentSettings.language
+                            val locStr = ExitLocationResolver.formatLocalizedExitLocation(
+                                st.exitCountryCode,
+                                st.exitCityRaw,
+                                st.exitLocationDisplayFa,
+                                lang
+                            )
+                            val locPrefix = if (locStr.isNotBlank()) "$locStr · " else ""
                             updateNotification(
-                                title = "متصل · ${st.activeServerName}",
+                                title = "${tr(lang, "متصل", "Connected", "Подключено")} · ${st.activeServerName}",
                                 body = "${locPrefix}↓ ${JalaliCalendar.formatSpeed(downSpeed)}  ↑ ${JalaliCalendar.formatSpeed(upSpeed)}"
                             )
                         }
@@ -727,6 +757,7 @@ class SourcVpnService : VpnService() {
         reconnectJob?.cancel()
         unregisterNetworkWatcher()
         LanShareProxyRelay.stop()
+        VpnStateHolder.activeLocalHttpPort = XrayConfigBuilder.LOCAL_HTTP_PORT
 
         try {
             if (TProxyService.TProxyIsRunning()) {
@@ -795,6 +826,7 @@ class SourcVpnService : VpnService() {
         statsJob?.cancel()
         reconnectJob?.cancel()
         LanShareProxyRelay.stop()
+        VpnStateHolder.activeLocalHttpPort = XrayConfigBuilder.LOCAL_HTTP_PORT
         try {
             if (TProxyService.TProxyIsRunning()) TProxyService.TProxyStopService()
         } catch (_: Throwable) {
@@ -894,6 +926,7 @@ class SourcVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val lang = currentSettings.language
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_vpn_notification)
             .setContentTitle(title)
@@ -902,9 +935,15 @@ class SourcVpnService : VpnService() {
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(contentPending)
-            .addAction(0, "قطع اتصال", disconnectPending)
-            .addAction(0, "اتصال مجدد", reconnectPending)
+            .addAction(0, tr(lang, "قطع اتصال", "Disconnect", "Отключить"), disconnectPending)
+            .addAction(0, tr(lang, "اتصال مجدد", "Reconnect", "Переподключить"), reconnectPending)
             .build()
+    }
+
+    private fun tr(lang: AppLanguage, fa: String, en: String, ru: String): String = when (lang) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
     }
 
     private fun startForegroundSafe(title: String, body: String) {

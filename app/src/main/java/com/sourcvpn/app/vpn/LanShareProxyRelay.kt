@@ -233,7 +233,7 @@ class MeteredProxyRelay(
             safeClose(clientSock)
             upstreamSock?.let { safeClose(it) }
             acc?.let {
-                it.activeConnections.decrementAndGet().coerceAtLeast(0)
+                it.activeConnections.updateAndGet { c -> (c - 1).coerceAtLeast(0) }
                 it.lastActiveMillis = System.currentTimeMillis()
             }
         }
@@ -285,6 +285,7 @@ class MeteredProxyRelay(
                     dst = up,
                     counter = acc?.uploadBytes,
                     acc = acc,
+                    postEofPeerTimeoutMs = 30_000,
                     onDirectionDone = {
                         if (remaining.decrementAndGet() <= 0) cleanup()
                     },
@@ -298,6 +299,7 @@ class MeteredProxyRelay(
                 dst = clientSock,
                 counter = acc?.downloadBytes,
                 acc = acc,
+                postEofPeerTimeoutMs = 5_000,
                 onDirectionDone = {
                     if (remaining.decrementAndGet() <= 0) cleanup()
                 },
@@ -313,6 +315,7 @@ class MeteredProxyRelay(
         dst: Socket,
         counter: AtomicLong?,
         acc: ClientAccumulator?,
+        postEofPeerTimeoutMs: Int,
         onDirectionDone: () -> Unit,
         onHardError: () -> Unit
     ) {
@@ -335,6 +338,9 @@ class MeteredProxyRelay(
             try {
                 if (!dst.isClosed && !dst.isOutputShutdown) {
                     dst.shutdownOutput()
+                }
+                if (!dst.isClosed) {
+                    dst.soTimeout = postEofPeerTimeoutMs
                 }
             } catch (_: Throwable) {
             }

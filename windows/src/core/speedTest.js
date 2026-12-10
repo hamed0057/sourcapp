@@ -39,7 +39,7 @@ class SpeedTestRunner {
     }
   }
 
-  createTunnelSocket(hostname, port, viaVpn) {
+  createTunnelSocket(hostname, port, viaVpn, proxyPort = LOCAL_HTTP_PORT) {
     return new Promise((resolve, reject) => {
       if (!viaVpn) {
         const sock = tls.connect({ host: hostname, port, servername: hostname, timeout: 10000 });
@@ -49,7 +49,7 @@ class SpeedTestRunner {
       }
       const creq = http.request({
         host: '127.0.0.1',
-        port: LOCAL_HTTP_PORT,
+        port: proxyPort,
         method: 'CONNECT',
         path: `${hostname}:${port}`,
         timeout: 10000
@@ -69,10 +69,10 @@ class SpeedTestRunner {
     });
   }
 
-  async measureSinglePing(target, viaVpn, tag) {
+  async measureSinglePing(target, viaVpn, tag, proxyPort = LOCAL_HTTP_PORT) {
     const start = Date.now();
     try {
-      const sock = await this.createTunnelSocket(target.host, 443, viaVpn);
+      const sock = await this.createTunnelSocket(target.host, 443, viaVpn, proxyPort);
       const sep = target.path.includes('?') ? '&' : '?';
       const ms = await new Promise((resolve, reject) => {
         const req = https.request(
@@ -106,7 +106,7 @@ class SpeedTestRunner {
     }
   }
 
-  async run(viaVpn, serverLabel, onUpdate, lang = 'fa') {
+  async run(viaVpn, serverLabel, onUpdate, lang = 'fa', proxyPort = LOCAL_HTTP_PORT) {
     this.cancelled = false;
     const directLabel =
       lang === 'en' ? 'Direct Windows Internet' : lang === 'ru' ? 'Прямой интернет Windows' : 'اینترنت مستقیم ویندوز';
@@ -121,6 +121,8 @@ class SpeedTestRunner {
       uploadMbps: 0,
       currentGaugeMbps: 0,
       progress: 0.04,
+      exitCountryCode: null,
+      exitCityRaw: null,
       exitLocationDisplayFa: '',
       qualityRatingKey: '',
       errorMessageFa: null
@@ -128,16 +130,22 @@ class SpeedTestRunner {
     onUpdate(state);
 
     try {
-      const loc = await resolveExitLocation(viaVpn, LOCAL_HTTP_PORT);
+      const loc = await resolveExitLocation(viaVpn, proxyPort);
       if (this.cancelled) return;
-      state = { ...state, exitLocationDisplayFa: loc?.displayFa || '', progress: 0.08 };
+      state = {
+        ...state,
+        exitCountryCode: loc?.countryCode || null,
+        exitCityRaw: loc?.cityRaw || null,
+        exitLocationDisplayFa: loc?.displayFa || '',
+        progress: 0.08
+      };
       onUpdate(state);
 
       // Warmup probe (discarded so initial TLS handshake does not skew Jitter!)
       let activeTarget = PING_TARGETS[0];
       for (const candidate of PING_TARGETS) {
         if (this.cancelled) return;
-        const warm = await this.measureSinglePing(candidate, viaVpn, 'warm');
+        const warm = await this.measureSinglePing(candidate, viaVpn, 'warm', proxyPort);
         if (warm != null) {
           activeTarget = candidate;
           break;
@@ -148,7 +156,7 @@ class SpeedTestRunner {
       const pings = [];
       for (let i = 1; i <= 5; i++) {
         if (this.cancelled) return;
-        const ms = await this.measureSinglePing(activeTarget, viaVpn, i);
+        const ms = await this.measureSinglePing(activeTarget, viaVpn, i, proxyPort);
         if (ms != null) pings.push(ms);
 
         const best = pings.length ? Math.min(...pings) : null;
@@ -185,7 +193,7 @@ class SpeedTestRunner {
       const downMbps = await this.measureDownload(viaVpn, (mbps, frac) => {
         state = { ...state, downloadMbps: mbps, currentGaugeMbps: mbps, progress: 0.24 + frac * 0.42 };
         onUpdate(state);
-      });
+      }, proxyPort);
       if (this.cancelled) return;
 
       // 3. Upload (3 MB)
@@ -194,7 +202,7 @@ class SpeedTestRunner {
       const upMbps = await this.measureUpload(viaVpn, (mbps, frac) => {
         state = { ...state, uploadMbps: mbps, currentGaugeMbps: mbps, progress: 0.67 + frac * 0.31 };
         onUpdate(state);
-      });
+      }, proxyPort);
       if (this.cancelled) return;
 
       const qualityRatingKey = evaluateQualityRating(downMbps, state.pingMs, state.jitterMs);
@@ -223,10 +231,10 @@ class SpeedTestRunner {
     }
   }
 
-  async measureDownload(viaVpn, onTick) {
+  async measureDownload(viaVpn, onTick, proxyPort = LOCAL_HTTP_PORT) {
     const targetBytes = 10_000_000;
     const maxMs = 8000;
-    const sock = await this.createTunnelSocket('speed.cloudflare.com', 443, viaVpn);
+    const sock = await this.createTunnelSocket('speed.cloudflare.com', 443, viaVpn, proxyPort);
     const start = Date.now();
     let total = 0;
     let lastEmit = start;
@@ -276,10 +284,10 @@ class SpeedTestRunner {
     return finalMbps;
   }
 
-  async measureUpload(viaVpn, onTick) {
+  async measureUpload(viaVpn, onTick, proxyPort = LOCAL_HTTP_PORT) {
     const payloadSize = 3_000_000;
     const chunk = Buffer.alloc(32 * 1024, 0x5a);
-    const sock = await this.createTunnelSocket('speed.cloudflare.com', 443, viaVpn);
+    const sock = await this.createTunnelSocket('speed.cloudflare.com', 443, viaVpn, proxyPort);
     const start = Date.now();
     let sent = 0;
     let lastEmit = start;
