@@ -1,5 +1,6 @@
 package com.sourcvpn.app.core
 
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.SpeedTestPhase
 import com.sourcvpn.app.data.model.SpeedTestResult
 import com.sourcvpn.app.vpn.VpnStateHolder
@@ -21,25 +22,47 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
 /**
- * Real Speed Test Engine connected to Cloudflare Speedtest edge infrastructure
- * (speed.cloudflare.com), automatically routing through the active SourcVPN Xray tunnel
- * when connected, or testing direct internet when disconnected.
- * Supports instant cancellation and displays Country + City (never raw IP).
+ * Upgraded Speed Test Engine connected to Cloudflare Speedtest edge infrastructure
+ * with TLS connection warmup (accurate Jitter), fallback ping probes,
+ * automatic quality verdict rating, and instant cancellation.
  */
 object SpeedTestEngine {
 
     private val activeCall = AtomicReference<Call?>(null)
 
+    private val PING_ENDPOINTS = listOf(
+        "https://speed.cloudflare.com/__down?bytes=0",
+        "https://cp.cloudflare.com/generate_204",
+        "https://www.gstatic.com/generate_204"
+    )
+
     fun cancelActiveCall() {
         activeCall.getAndSet(null)?.cancel()
     }
 
+    fun evaluateQualityRating(downloadMbps: Double, pingMs: Int?, jitterMs: Int?): String {
+        val ping = pingMs ?: 999
+        val jitter = jitterMs ?: 999
+        return when {
+            downloadMbps >= 25.0 && ping <= 250 && jitter <= 60 -> "EXCELLENT"
+            downloadMbps >= 10.0 && ping <= 450 -> "GOOD"
+            downloadMbps >= 3.0 -> "FAIR"
+            else -> "WEAK"
+        }
+    }
+
     suspend fun runSpeedTest(
+        language: AppLanguage = AppLanguage.FA,
         onUpdate: (SpeedTestResult) -> Unit
     ): SpeedTestResult = withContext(Dispatchers.IO) {
         val vpnStatus = VpnStateHolder.status.value
         val viaVpn = vpnStatus.isConnected
-        val serverLabel = if (viaVpn) vpnStatus.activeServerName else "اینترنت مستقیم گوشی"
+        val directLabel = when (language) {
+            AppLanguage.EN -> "Direct Mobile Internet"
+            AppLanguage.RU -> "Прямой интернет"
+            AppLanguage.FA -> "اینترنت مستقیم گوشی"
+        }
+        val serverLabel = if (viaVpn) vpnStatus.activeServerName else directLabel
 
         val client = buildClient(viaVpn)
 
@@ -47,7 +70,7 @@ object SpeedTestEngine {
             phase = SpeedTestPhase.PING,
             viaVpn = viaVpn,
             serverLabel = serverLabel,
-            progress = 0.05f
+            progress = 0.04f
         )
         onUpdate(state)
 
@@ -55,33 +78,22 @@ object SpeedTestEngine {
             // 1. Resolve Country + City (never expose raw IP)
             val exitLocation = ExitLocationResolver.resolve(viaLocalProxy = viaVpn)
             state = state.copy(
-                exitLocationDisplayFa = exitLocation?.displayFa.orEmpty()
+                exitLocationDisplayFa = exitLocation?.displayFa.orEmpty(),
+                progress = 0.08f
             )
             onUpdate(state)
 
+            // 2. Warmup TLS connection (discarded so initial handshake doesn't skew Jitter!)
+            val activePingUrl = findWarmPingEndpoint(client)
+
+            // 3. Measure 5 clean warm ping samples
             val pings = mutableListOf<Int>()
+            val probeUrl = activePingUrl ?: PING_ENDPOINTS.first()
             for (i in 1..5) {
                 if (!currentCoroutineContext().isActive) throw CancellationException()
-                val start = System.nanoTime()
-                val req = Request.Builder()
-                    .url("https://speed.cloudflare.com/__down?bytes=0&r=${System.nanoTime()}")
-                    .header("Cache-Control", "no-cache")
-                    .build()
-                val call = client.newCall(req)
-                activeCall.set(call)
-                try {
-                    call.execute().use { resp ->
-                        if (resp.isSuccessful) {
-                            val ms = ((System.nanoTime() - start) / 1_000_000L).toInt().coerceAtLeast(1)
-                            pings.add(ms)
-                        }
-                    }
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (_: Exception) {
-                    if (!currentCoroutineContext().isActive) throw CancellationException()
-                } finally {
-                    activeCall.compareAndSet(call, null)
+                val sampleMs = measureSinglePing(client, probeUrl)
+                if (sampleMs != null) {
+                    pings.add(sampleMs)
                 }
 
                 val bestPing = pings.minOrNull()
@@ -89,29 +101,39 @@ object SpeedTestEngine {
                 state = state.copy(
                     pingMs = bestPing,
                     jitterMs = jitter,
-                    progress = 0.05f + (i / 5f) * 0.15f
+                    progress = 0.08f + (i / 5f) * 0.14f
                 )
                 onUpdate(state)
             }
 
             if (pings.isEmpty()) {
-                val err = state.copy(
-                    phase = SpeedTestPhase.ERROR,
-                    errorMessageFa = if (viaVpn) {
+                val errMsg = when (language) {
+                    AppLanguage.EN -> if (viaVpn) {
+                        "No response from speed test server via VPN. Run Connection Diagnostics first."
+                    } else {
+                        "Could not reach speed test server. Please check your internet connection."
+                    }
+                    AppLanguage.RU -> if (viaVpn) {
+                        "Сервер теста скорости не отвечает через VPN. Запустите диагностику."
+                    } else {
+                        "Не удалось подключиться к серверу теста. Проверьте интернет."
+                    }
+                    AppLanguage.FA -> if (viaVpn) {
                         "عدم پاسخ از سرور تست سرعت از طریق VPN. ابتدا بخش «چرا وصل نمی‌شم؟» را بررسی کنید."
                     } else {
                         "اتصال به سرور تست سرعت ناموفق بود. اینترنت گوشی را بررسی کنید."
                     }
-                )
+                }
+                val err = state.copy(phase = SpeedTestPhase.ERROR, errorMessageFa = errMsg)
                 onUpdate(err)
                 return@withContext err
             }
 
-            // 2. Download Speed Test (up to 10MB / 8 seconds)
+            // 4. Download Speed Test (up to 10MB / 8 seconds)
             state = state.copy(
                 phase = SpeedTestPhase.DOWNLOAD,
                 currentGaugeMbps = 0.0,
-                progress = 0.22f
+                progress = 0.24f
             )
             onUpdate(state)
 
@@ -119,7 +141,7 @@ object SpeedTestEngine {
                 state = state.copy(
                     downloadMbps = liveMbps,
                     currentGaugeMbps = liveMbps,
-                    progress = 0.22f + frac * 0.43f
+                    progress = 0.24f + frac * 0.42f
                 )
                 onUpdate(state)
             }
@@ -128,19 +150,21 @@ object SpeedTestEngine {
                 downloadMbps = downloadMbps,
                 currentGaugeMbps = 0.0,
                 phase = SpeedTestPhase.UPLOAD,
-                progress = 0.66f
+                progress = 0.67f
             )
             onUpdate(state)
 
-            // 3. Upload Speed Test (3MB streamed payload)
+            // 5. Upload Speed Test (3MB streamed payload)
             val uploadMbps = measureUploadMbps(client) { liveMbps, frac ->
                 state = state.copy(
                     uploadMbps = liveMbps,
                     currentGaugeMbps = liveMbps,
-                    progress = 0.66f + frac * 0.32f
+                    progress = 0.67f + frac * 0.31f
                 )
                 onUpdate(state)
             }
+
+            val qualityKey = evaluateQualityRating(downloadMbps, state.pingMs, state.jitterMs)
 
             val finalResult = state.copy(
                 phase = SpeedTestPhase.DONE,
@@ -148,7 +172,8 @@ object SpeedTestEngine {
                 uploadMbps = uploadMbps,
                 currentGaugeMbps = downloadMbps,
                 progress = 1f,
-                completedAtMillis = System.currentTimeMillis()
+                completedAtMillis = System.currentTimeMillis(),
+                qualityRatingKey = qualityKey
             )
             onUpdate(finalResult)
             finalResult
@@ -157,15 +182,56 @@ object SpeedTestEngine {
             throw ce
         } catch (e: Exception) {
             if (!currentCoroutineContext().isActive) throw CancellationException()
+            val prefix = when (language) {
+                AppLanguage.EN -> "Speed test interrupted: "
+                AppLanguage.RU -> "Тест скорости прерван: "
+                AppLanguage.FA -> "تست سرعت متوقف شد: "
+            }
             val err = state.copy(
                 phase = SpeedTestPhase.ERROR,
-                errorMessageFa = "تست سرعت متوقف شد: ${e.localizedMessage ?: "خطای شبکه"}"
+                errorMessageFa = "$prefix${e.localizedMessage ?: "Network error"}"
             )
             onUpdate(err)
             err
         } finally {
             activeCall.set(null)
             client.connectionPool.evictAll()
+        }
+    }
+
+    private suspend fun findWarmPingEndpoint(client: OkHttpClient): String? {
+        for (url in PING_ENDPOINTS) {
+            if (!currentCoroutineContext().isActive) throw CancellationException()
+            val ms = measureSinglePing(client, url)
+            if (ms != null) return url
+        }
+        return null
+    }
+
+    private suspend fun measureSinglePing(client: OkHttpClient, baseUrl: String): Int? {
+        val separator = if (baseUrl.contains('?')) "&" else "?"
+        val req = Request.Builder()
+            .url("${baseUrl}${separator}r=${System.nanoTime()}")
+            .header("Cache-Control", "no-cache")
+            .build()
+        val start = System.nanoTime()
+        val call = client.newCall(req)
+        activeCall.set(call)
+        return try {
+            var measured: Int? = null
+            call.execute().use { resp ->
+                if (resp.isSuccessful || resp.code == 204) {
+                    measured = ((System.nanoTime() - start) / 1_000_000L).toInt().coerceAtLeast(1)
+                }
+            }
+            measured
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            if (!currentCoroutineContext().isActive) throw CancellationException()
+            null
+        } finally {
+            activeCall.compareAndSet(call, null)
         }
     }
 
@@ -199,8 +265,8 @@ object SpeedTestEngine {
         activeCall.set(call)
         try {
             call.execute().use { resp ->
-                if (!resp.isSuccessful) throw IllegalStateException("کد پاسخ سرور دانلود: ${resp.code}")
-                val stream = resp.body?.byteStream() ?: throw IllegalStateException("پاسخ خالی از سرور دانلود")
+                if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code}")
+                val stream = resp.body?.byteStream() ?: throw IllegalStateException("Empty stream")
                 val buffer = ByteArray(32 * 1024)
                 while (currentCoroutineContext().isActive) {
                     val read = stream.read(buffer)
@@ -273,7 +339,7 @@ object SpeedTestEngine {
         try {
             call.execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    throw IllegalStateException("کد پاسخ سرور آپلود: ${resp.code}")
+                    throw IllegalStateException("HTTP ${resp.code}")
                 }
             }
         } finally {

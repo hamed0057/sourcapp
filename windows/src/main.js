@@ -21,6 +21,7 @@ if (qrcodeGenerator.stringToBytesFuncs && qrcodeGenerator.stringToBytesFuncs['UT
   qrcodeGenerator.stringToBytes = qrcodeGenerator.stringToBytesFuncs['UTF-8'];
 }
 const { XrayManager } = require('./core/xrayManager');
+const { LOCAL_HTTP_PORT, LOCAL_SOCKS_PORT } = require('./core/xrayConfigBuilder');
 const { SpeedTestRunner } = require('./core/speedTest');
 const { runDiagnostics } = require('./core/diagnostics');
 const directBypass = require('./core/directBypass');
@@ -514,6 +515,73 @@ function registerIpcHandlers() {
     return { ok: true, uri, qrSvg, name: srv.name, protocol: srv.protocol };
   });
 
+  ipcMain.handle('get-sub-share-qr', async (_e, subId) => {
+    const sub = store.getState().subscriptions.find((s) => s.id === subId);
+    if (!sub || sub.isStandalone || !sub.url) {
+      return { ok: false, messageFa: 'این اشتراک لینک قابل اشتراک‌گذاری ندارد.' };
+    }
+    let qrSvg = '';
+    try {
+      const qr = qrcodeGenerator(0, 'M');
+      qr.addData(sub.url, 'Byte');
+      qr.make();
+      qrSvg = qr.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+    } catch {
+      qrSvg = '';
+    }
+    return { ok: true, uri: sub.url, qrSvg, name: sub.name, protocol: 'SUB' };
+  });
+
+  ipcMain.handle('get-lan-share-info', async () => {
+    const settings = store.getState().settings || {};
+    const ips = windowsProxy.detectLocalLanAddresses();
+    return {
+      ips,
+      httpPort: LOCAL_HTTP_PORT,
+      socksPort: LOCAL_SOCKS_PORT,
+      isAdmin,
+      enabled: Boolean(settings.lanProxyShareEnabled),
+      isConnected: xrayManager ? xrayManager.isLocalProxyReady() : false
+    };
+  });
+
+  ipcMain.handle('enable-lan-firewall', async () => {
+    const lang = store.getState().settings?.language || 'fa';
+    if (!isAdmin) {
+      return {
+        ok: false,
+        needsAdmin: true,
+        messageFa:
+          lang === 'en'
+            ? 'Run SourcVPN as Administrator to add the Windows Firewall rule automatically.'
+            : lang === 'ru'
+              ? 'Запустите SourcVPN от имени администратора для настройки брандмауэра Windows.'
+              : 'برای باز کردن خودکار پورت در فایروال ویندوز، برنامه را با دسترسی مدیر (Run as Administrator) اجرا کنید.'
+      };
+    }
+    const res = await windowsProxy.allowLanProxyFirewallRules(LOCAL_HTTP_PORT, LOCAL_SOCKS_PORT);
+    if (res.ok) {
+      return {
+        ok: true,
+        messageFa:
+          lang === 'en'
+            ? 'Windows Firewall rule added for ports 10809 & 10808 (Private network).'
+            : lang === 'ru'
+              ? 'Правило брандмауэра Windows добавлено для портов 10809 и 10808 (частная сеть).'
+              : 'پورت‌های 10809 و 10808 با موفقیت در فایروال ویندوز (شبکه خصوصی) باز شدند.'
+      };
+    }
+    return {
+      ok: false,
+      messageFa:
+        lang === 'en'
+          ? 'Could not configure Windows Firewall rule.'
+          : lang === 'ru'
+            ? 'Не удалось добавить правило брандмауэра Windows.'
+            : 'خطا در ثبت قانون فایروال ویندوز.'
+    };
+  });
+
   ipcMain.handle('delete-server', async (_e, serverId) => {
     if (xrayManager.status.activeServerId === serverId) {
       await xrayManager.disconnect();
@@ -529,7 +597,9 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('update-settings', async (_e, patch) => {
-    const prevMode = store.getState().settings.connectionMode;
+    const prevSettings = store.getState().settings;
+    const prevMode = prevSettings.connectionMode;
+    const prevLanShare = Boolean(prevSettings.lanProxyShareEnabled);
     const updated = store.updateSettings(patch);
     if (Object.prototype.hasOwnProperty.call(patch, 'launchOnStartup') && app.isPackaged) {
       try {
@@ -541,7 +611,11 @@ function registerIpcHandlers() {
     sendToRenderer('state-updated', store.getState());
     updateTrayMenu();
     const wasActive = ['CONNECTED_VERIFIED', 'CONNECTED_NO_TRAFFIC'].includes(xrayManager.status.state);
-    if (patch.connectionMode && patch.connectionMode !== prevMode && wasActive) {
+    const modeChanged = patch.connectionMode && patch.connectionMode !== prevMode;
+    const lanShareChanged =
+      Object.prototype.hasOwnProperty.call(patch, 'lanProxyShareEnabled') &&
+      Boolean(updated.lanProxyShareEnabled) !== prevLanShare;
+    if ((modeChanged || lanShareChanged) && wasActive) {
       const sel = store.getSelectedServer();
       if (sel) {
         return xrayManager.connect(sel.id);
@@ -635,7 +709,8 @@ function registerIpcHandlers() {
     speedTestRunner = new SpeedTestRunner();
     const viaVpn = xrayManager.isLocalProxyReady();
     const label = xrayManager.status.activeServerName || store.getSelectedServer()?.name || '';
-    speedTestRunner.run(viaVpn, label, (res) => sendToRenderer('speed-test-update', res));
+    const lang = store.getState().settings?.language || 'fa';
+    speedTestRunner.run(viaVpn, label, (res) => sendToRenderer('speed-test-update', res), lang);
     return { ok: true };
   });
 

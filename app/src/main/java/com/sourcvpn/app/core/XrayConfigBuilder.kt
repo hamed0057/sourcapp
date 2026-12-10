@@ -72,12 +72,13 @@ object XrayConfigBuilder {
             })
         })
 
-        // Inbounds: Local SOCKS5 (consumed by hev-socks5-tunnel) + Local HTTP (for speedtest, sub refresh & traffic verify)
+        // Inbounds: Local SOCKS5 (consumed by hev-socks5-tunnel) + Local HTTP (for speedtest, sub refresh, traffic verify & optional LAN Share)
+        val proxyListenAddr = if (settings.lanProxyShareEnabled) "0.0.0.0" else "127.0.0.1"
         root.add("inbounds", JsonArray().apply {
             add(JsonObject().apply {
                 addProperty("tag", "socks")
                 addProperty("port", LOCAL_SOCKS_PORT)
-                addProperty("listen", "127.0.0.1")
+                addProperty("listen", proxyListenAddr)
                 addProperty("protocol", "socks")
                 add("settings", JsonObject().apply {
                     addProperty("auth", "noauth")
@@ -97,7 +98,7 @@ object XrayConfigBuilder {
             add(JsonObject().apply {
                 addProperty("tag", "http")
                 addProperty("port", LOCAL_HTTP_PORT)
-                addProperty("listen", "127.0.0.1")
+                addProperty("listen", proxyListenAddr)
                 addProperty("protocol", "http")
                 add("settings", JsonObject().apply {
                     addProperty("userLevel", 8)

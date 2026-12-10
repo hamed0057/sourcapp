@@ -106,17 +106,25 @@ enum class ThemeMode(val labelFa: String) {
     SYSTEM("مطابق سیستم")
 }
 
+enum class AppLanguage(val code: String, val nativeName: String) {
+    FA("fa", "فارسی"),
+    EN("en", "English"),
+    RU("ru", "Русский")
+}
+
 data class AppSettings(
     val autoUpdateEnabled: Boolean = true,
     val autoUpdateIntervalHours: Int = 12,
     val bypassIranDomains: Boolean = true,
     val bypassLan: Boolean = true,
+    val lanProxyShareEnabled: Boolean = false,
     val primaryDns: String = "1.1.1.1",
     val secondaryDns: String = "8.8.8.8",
     val perAppVpnEnabled: Boolean = false,
     val perAppOnlySelectedUseVpn: Boolean = true,
     val selectedAppPackages: Set<String> = emptySet(),
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val language: AppLanguage = AppLanguage.FA,
     val enableMux: Boolean = false,
     val enableFragment: Boolean = false,
     val staticIpAutoReconnect: Boolean = false,
@@ -215,6 +223,7 @@ data class SpeedTestResult(
     val currentGaugeMbps: Double = 0.0,
     val progress: Float = 0f,
     val exitLocationDisplayFa: String = "",
+    val qualityRatingKey: String = "", // "", "EXCELLENT", "GOOD", "FAIR", "WEAK"
     val errorMessageFa: String? = null,
     val completedAtMillis: Long = 0L
 )

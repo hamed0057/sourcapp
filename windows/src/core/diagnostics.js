@@ -7,6 +7,16 @@ const { isExpired, formatRemainingVolumeSentence, toPersianDigits } = require('.
 const { resolveExitLocation } = require('./xrayManager');
 const { LOCAL_HTTP_PORT } = require('./xrayConfigBuilder');
 
+function tr(lang, fa, en, ru) {
+  if (lang === 'en') return en;
+  if (lang === 'ru') return ru;
+  return fa;
+}
+
+function fmtNum(lang, n) {
+  return lang === 'fa' ? toPersianDigits(n) : String(n);
+}
+
 function tcpPing(ip, port, timeoutMs = 4000) {
   return new Promise((resolve) => {
     const start = Date.now();
@@ -26,7 +36,7 @@ function tcpPing(ip, port, timeoutMs = 4000) {
   });
 }
 
-async function checkDirectInternet() {
+async function checkDirectInternet(lang) {
   const urls = [
     'https://connectivitycheck.gstatic.com/generate_204',
     'https://captive.apple.com/hotspot-detect.html',
@@ -48,9 +58,15 @@ async function checkDirectInternet() {
         req.end();
       });
       if (ok) {
+        const ms = Math.max(1, Date.now() - start);
         return {
           status: 'PASSED',
-          summaryFa: `اینترنت ویندوز متصل و سالم است (${toPersianDigits(Date.now() - start)} ms).`
+          summaryFa: tr(
+            lang,
+            `اینترنت ویندوز متصل و سالم است (${fmtNum(lang, ms)} ms).`,
+            `Windows internet is online and healthy (${ms} ms).`,
+            `Интернет Windows работает нормально (${ms} ms).`
+          )
         };
       }
     } catch {
@@ -59,20 +75,96 @@ async function checkDirectInternet() {
   }
   return {
     status: 'FAILED',
-    summaryFa: 'اتصال اینترنت ویندوز قطع است یا پاسخ نمی‌دهد.',
-    tipFa: 'اتصال Wi-Fi، کابل شبکه یا تنظیمات DNS ویندوز را بررسی کنید.'
+    summaryFa: tr(
+      lang,
+      'اتصال اینترنت ویندوز قطع است یا پاسخ نمی‌دهد.',
+      'Windows internet is offline or not responding.',
+      'Интернет на ПК отсутствует или не отвечает.'
+    ),
+    tipFa: tr(
+      lang,
+      'اتصال Wi-Fi، کابل شبکه یا تنظیمات DNS ویندوز را بررسی کنید.',
+      'Check Wi-Fi, Ethernet cable, or Windows network settings.',
+      'Проверьте Wi-Fi, кабель Ethernet или сетевые настройки Windows.'
+    )
+  };
+}
+
+async function checkDnsHealth(settings, lang) {
+  const hosts = ['cloudflare.com', 'google.com'];
+  let resolved = 0;
+  let bestMs = Infinity;
+  for (const host of hosts) {
+    const start = Date.now();
+    try {
+      const r = await dns.lookup(host);
+      if (r && r.address) {
+        resolved++;
+        bestMs = Math.min(bestMs, Math.max(1, Date.now() - start));
+      }
+    } catch {
+      // try next
+    }
+  }
+  const primaryDns = (settings?.primaryDns || '1.1.1.1').trim() || '1.1.1.1';
+  if (resolved >= 1 && bestMs <= 1200) {
+    return {
+      status: 'PASSED',
+      summaryFa: tr(
+        lang,
+        `DNS شبکه سالم است (${fmtNum(lang, bestMs)} ms) · DNS تنظیم‌شده: ${primaryDns}`,
+        `DNS resolution is healthy (${bestMs} ms) · Configured DNS: ${primaryDns}`,
+        `DNS работает корректно (${bestMs} ms) · DNS: ${primaryDns}`
+      )
+    };
+  }
+  if (resolved >= 1) {
+    return {
+      status: 'WARNING',
+      summaryFa: tr(
+        lang,
+        `پاسخ‌گویی DNS کند است (${fmtNum(lang, bestMs)} ms).`,
+        `DNS resolution is slow (${bestMs} ms).`,
+        `Медленный ответ DNS (${bestMs} ms).`
+      ),
+      tipFa: tr(
+        lang,
+        'در بخش تنظیمات DNS بین 1.1.1.1 و 8.8.8.8 جابه‌جا شوید.',
+        'Try switching DNS between 1.1.1.1 and 8.8.8.8 in Settings.',
+        'Попробуйте сменить DNS на 1.1.1.1 или 8.8.8.8 в настройках.'
+      )
+    };
+  }
+  return {
+    status: 'FAILED',
+    summaryFa: tr(
+      lang,
+      'DNS ویندوز قادر به ترجمه دامنه‌ها نیست.',
+      'Windows DNS failed to resolve domain names.',
+      'DNS Windows не может разрешить домены.'
+    ),
+    tipFa: tr(
+      lang,
+      'در تنظیمات شبکه ویندوز DNS را روی 1.1.1.1 و 8.8.8.8 بگذارید.',
+      'Set Windows adapter DNS to 1.1.1.1 / 8.8.8.8 and retry.',
+      'Укажите DNS 1.1.1.1 / 8.8.8.8 в настройках сети Windows.'
+    )
   };
 }
 
 async function runDiagnostics(xrayManager, store, onProgress) {
+  const settings = store.getState().settings || {};
+  const lang = settings.language || 'fa';
   const server = store.getSelectedServer();
   const sub = store.getSelectedSubscription();
+  const pendingTxt = tr(lang, 'در صف بررسی...', 'Pending...', 'Ожидание...');
 
   const steps = [
-    { id: 'internet', titleFa: '۱. اینترنت سیستم و شبکه', status: 'PENDING', summaryFa: 'در صف بررسی...', tipFa: '' },
-    { id: 'subscription', titleFa: '۲. اعتبار و حجم اشتراک', status: 'PENDING', summaryFa: 'در صف بررسی...', tipFa: '' },
-    { id: 'server_reach', titleFa: '۳. دسترسی به سرور VPN', status: 'PENDING', summaryFa: 'در صف بررسی...', tipFa: '' },
-    { id: 'traffic_pass', titleFa: '۴. عبور واقعی ترافیک از سرور', status: 'PENDING', summaryFa: 'در صف بررسی...', tipFa: '' }
+    { id: 'internet', titleFa: tr(lang, '۱. اینترنت سیستم و شبکه', '1. System Internet & Network', '1. Интернет и сеть'), status: 'PENDING', summaryFa: pendingTxt, tipFa: '' },
+    { id: 'dns_health', titleFa: tr(lang, '۲. سلامت DNS و نام‌یابی دامنه', '2. DNS Health & Resolution', '2. Проверка DNS'), status: 'PENDING', summaryFa: pendingTxt, tipFa: '' },
+    { id: 'subscription', titleFa: tr(lang, '۳. اعتبار و حجم اشتراک', '3. Subscription & Quota', '3. Статус подписки'), status: 'PENDING', summaryFa: pendingTxt, tipFa: '' },
+    { id: 'server_reach', titleFa: tr(lang, '۴. دسترسی به سرور VPN', '4. VPN Server Reachability', '4. Доступность сервера'), status: 'PENDING', summaryFa: pendingTxt, tipFa: '' },
+    { id: 'traffic_pass', titleFa: tr(lang, '۵. عبور واقعی ترافیک از سرور', '5. Real Xray Traffic Check', '5. Проверка трафика Xray'), status: 'PENDING', summaryFa: pendingTxt, tipFa: '' }
   ];
 
   const emit = (running = true, overall = '', action = '') => {
@@ -81,67 +173,93 @@ async function runDiagnostics(xrayManager, store, onProgress) {
       steps: steps.map((s) => ({ ...s })),
       overallSummaryFa: overall,
       recommendedActionFa: action,
-      serverName: server?.name || 'انتخاب نشده',
-      subscriptionName: sub?.name || 'بدون اشتراک'
+      serverName: server?.name || tr(lang, 'انتخاب نشده', 'Not selected', 'Не выбран'),
+      subscriptionName: sub?.name || tr(lang, 'بدون اشتراک', 'No subscription', 'Без подписки')
     });
   };
 
-  // Step 1
-  steps[0] = { ...steps[0], status: 'RUNNING', summaryFa: 'در حال بررسی اینترنت ویندوز...' };
+  // Step 1: Internet
+  steps[0] = { ...steps[0], status: 'RUNNING', summaryFa: tr(lang, 'در حال بررسی اینترنت ویندوز...', 'Checking internet...', 'Проверка интернета...') };
   emit();
-  const netRes = await checkDirectInternet();
+  const netRes = await checkDirectInternet(lang);
   steps[0] = { ...steps[0], ...netRes };
   emit();
 
   if (netRes.status === 'FAILED') {
-    steps[1] = { ...steps[1], status: 'WARNING', summaryFa: 'به دلیل قطع اینترنت بررسی نشد' };
-    steps[2] = { ...steps[2], status: 'FAILED', summaryFa: 'بدون اینترنت امکان دسترسی به سرور نیست' };
-    steps[3] = { ...steps[3], status: 'FAILED', summaryFa: 'ترافیک عبور نمی‌کند' };
-    emit(false, 'اینترنت سیستم شما قطع است.', 'ابتدا اتصال شبکه ویندوز را برقرار کرده و دوباره تست بگیرید.');
+    steps[1] = { ...steps[1], status: 'FAILED', summaryFa: tr(lang, 'بدون اینترنت امکان تست DNS نیست', 'Skipped — offline', 'Пропущено') };
+    steps[2] = { ...steps[2], status: 'WARNING', summaryFa: tr(lang, 'به دلیل قطع اینترنت بررسی نشد', 'Skipped — offline', 'Пропущено') };
+    steps[3] = { ...steps[3], status: 'FAILED', summaryFa: tr(lang, 'بدون اینترنت امکان دسترسی به سرور نیست', 'Cannot reach server offline', 'Нет доступа') };
+    steps[4] = { ...steps[4], status: 'FAILED', summaryFa: tr(lang, 'ترافیک عبور نمی‌کند', 'No traffic', 'Нет трафика') };
+    emit(
+      false,
+      tr(lang, 'اینترنت سیستم شما قطع است.', 'Your system internet is offline.', 'Интернет на компьютере отсутствует.'),
+      tr(lang, 'ابتدا اتصال شبکه ویندوز را برقرار کرده و دوباره تست بگیرید.', 'Restore your network connection and retry.', 'Восстановите интернет и повторите проверку.')
+    );
     return;
   }
 
-  // Step 2
-  steps[1] = { ...steps[1], status: 'RUNNING', summaryFa: 'در حال بررسی وضعیت اشتراک...' };
+  // Step 2: DNS Health
+  steps[1] = { ...steps[1], status: 'RUNNING', summaryFa: tr(lang, 'در حال بررسی سلامت DNS...', 'Testing DNS resolution...', 'Проверка DNS...') };
+  emit();
+  const dnsRes = await checkDnsHealth(settings, lang);
+  steps[1] = { ...steps[1], ...dnsRes };
+  emit();
+
+  // Step 3: Subscription
+  steps[2] = { ...steps[2], status: 'RUNNING', summaryFa: tr(lang, 'در حال بررسی وضعیت اشتراک...', 'Checking subscription...', 'Проверка подписки...') };
   emit();
   if (!server) {
-    steps[1] = { ...steps[1], status: 'FAILED', summaryFa: 'هیچ سروری انتخاب نشده است.' };
-    steps[2] = { ...steps[2], status: 'FAILED', summaryFa: 'ابتدا اشتراک یا کانفیگ اضافه کنید.' };
-    steps[3] = { ...steps[3], status: 'FAILED', summaryFa: 'ترافیک قابل بررسی نیست.' };
-    emit(false, 'هنوز سروری انتخاب نکرده‌اید.', 'از تب «اشتراک‌ها» لینک اشتراک یا کانفیگ خود را اضافه کنید.');
+    steps[2] = { ...steps[2], status: 'FAILED', summaryFa: tr(lang, 'هیچ سروری انتخاب نشده است.', 'No server selected.', 'Сервер не выбран.') };
+    steps[3] = { ...steps[3], status: 'FAILED', summaryFa: tr(lang, 'ابتدا اشتراک یا کانفیگ اضافه کنید.', 'Add a subscription or config first.', 'Сначала добавьте подписку.') };
+    steps[4] = { ...steps[4], status: 'FAILED', summaryFa: tr(lang, 'ترافیک قابل بررسی نیست.', 'Traffic cannot be tested.', 'Трафик не проверен.') };
+    emit(
+      false,
+      tr(lang, 'هنوز سروری انتخاب نکرده‌اید.', 'No server selected yet.', 'Сервер ещё не выбран.'),
+      tr(lang, 'از تب «اشتراک‌ها» لینک اشتراک یا کانفیگ خود را اضافه کنید.', 'Import your link in the Subscriptions tab.', 'Добавьте подписку во вкладке «Подписки».')
+    );
     return;
   }
   if (!sub || sub.isStandalone) {
-    steps[1] = {
-      ...steps[1],
+    steps[2] = {
+      ...steps[2],
       status: 'PASSED',
-      summaryFa: `کانفیگ تکی آماده اتصال (${server.protocol} · ${server.securitySummary}).`
+      summaryFa: tr(
+        lang,
+        `کانفیگ تکی آماده اتصال (${server.protocol} · ${server.securitySummary}).`,
+        `Standalone config ready (${server.protocol} · ${server.securitySummary}).`,
+        `Отдельный конфиг готов (${server.protocol} · ${server.securitySummary}).`
+      )
     };
   } else if (isExpired(sub.expireTimestampSeconds)) {
-    steps[1] = {
-      ...steps[1],
+    steps[2] = {
+      ...steps[2],
       status: 'FAILED',
-      summaryFa: `مدت اشتراک «${sub.name}» به پایان رسیده است.`,
-      tipFa: 'پس از تمدید اشتراک، دکمه «آپدیت اشتراک» را بزنید.'
+      summaryFa: tr(lang, `مدت اشتراک «${sub.name}» به پایان رسیده است.`, `Subscription "${sub.name}" has expired.`, `Подписка «${sub.name}» истекла.`),
+      tipFa: tr(lang, 'پس از تمدید اشتراک، دکمه «آپدیت اشتراک» را بزنید.', 'Renew and click Update Sub.', 'Продлите и нажмите «Обновить».')
     };
   } else if (sub.totalBytes > 0 && sub.uploadBytes + sub.downloadBytes >= sub.totalBytes) {
-    steps[1] = {
-      ...steps[1],
+    steps[2] = {
+      ...steps[2],
       status: 'FAILED',
-      summaryFa: `حجم اشتراک «${sub.name}» تمام شده است.`,
-      tipFa: 'پس از شارژ اشتراک، دکمه «آپدیت اشتراک» را بزنید.'
+      summaryFa: tr(lang, `حجم اشتراک «${sub.name}» تمام شده است.`, `Quota for "${sub.name}" is exhausted.`, `Трафик подписки «${sub.name}» закончился.`),
+      tipFa: tr(lang, 'پس از شارژ اشتراک، دکمه «آپدیت اشتراک» را بزنید.', 'Recharge and click Update Sub.', 'Пополните и обновите подписку.')
     };
   } else {
-    steps[1] = {
-      ...steps[1],
+    steps[2] = {
+      ...steps[2],
       status: 'PASSED',
-      summaryFa: `اشتراک معتبر است (${formatRemainingVolumeSentence(sub.uploadBytes, sub.downloadBytes, sub.totalBytes)}).`
+      summaryFa: tr(
+        lang,
+        `اشتراک معتبر است (${formatRemainingVolumeSentence(sub.uploadBytes, sub.downloadBytes, sub.totalBytes)}).`,
+        'Subscription is active and valid.',
+        'Подписка активна и действительна.'
+      )
     };
   }
   emit();
 
-  // Step 3
-  steps[2] = { ...steps[2], status: 'RUNNING', summaryFa: `در حال بررسی پاسخ‌گویی سرور ${server.name}...` };
+  // Step 4: Server Reachability
+  steps[3] = { ...steps[3], status: 'RUNNING', summaryFa: tr(lang, `در حال بررسی پاسخ‌گویی سرور ${server.name}...`, `Checking reachability to ${server.name}...`, `Проверка сервера ${server.name}...`) };
   emit();
   const isUdpOnly =
     server.protocol === 'Hysteria2' ||
@@ -150,7 +268,7 @@ async function runDiagnostics(xrayManager, store, onProgress) {
     ['kcp', 'mkcp'].includes((server.network || '').toLowerCase());
 
   if (server.protocol === 'Xray JSON' && server.address === 'xray-json') {
-    steps[2] = { ...steps[2], status: 'PASSED', summaryFa: 'کانفیگ سفارشی Xray JSON شناسایی شد.' };
+    steps[3] = { ...steps[3], status: 'PASSED', summaryFa: tr(lang, 'کانفیگ سفارشی Xray JSON شناسایی شد.', 'Custom Xray JSON detected.', 'Обнаружен Xray JSON.') };
   } else {
     let ip = null;
     try {
@@ -160,40 +278,50 @@ async function runDiagnostics(xrayManager, store, onProgress) {
       ip = null;
     }
     if (!ip) {
-      steps[2] = {
-        ...steps[2],
+      steps[3] = {
+        ...steps[3],
         status: 'FAILED',
-        summaryFa: 'آدرس سرور توسط DNS پیدا نشد.',
-        tipFa: 'دکمه «آپدیت اشتراک» را بزنید یا DNS ویندوز را بررسی کنید.'
+        summaryFa: tr(lang, 'آدرس سرور توسط DNS پیدا نشد.', 'Server hostname could not be resolved.', 'Не удалось найти адрес сервера через DNS.'),
+        tipFa: tr(lang, 'دکمه «آپدیت اشتراک» را بزنید یا DNS ویندوز را بررسی کنید.', 'Click Update Sub or check DNS.', 'Обновите подписку или проверьте DNS.')
       };
     } else if (isUdpOnly) {
-      steps[2] = {
-        ...steps[2],
+      steps[3] = {
+        ...steps[3],
         status: 'PASSED',
-        summaryFa: `سرور ${server.protocol} (بستر UDP) شناسایی شد؛ تست نهایی در مرحله بعد انجام می‌شود.`
+        summaryFa: tr(
+          lang,
+          `سرور ${server.protocol} (بستر UDP) شناسایی شد؛ تست نهایی در مرحله بعد انجام می‌شود.`,
+          `${server.protocol} (UDP) endpoint resolved; verified next.`,
+          `Сервер ${server.protocol} (UDP) найден; проверка далее.`
+        )
       };
     } else {
       const rtt = await tcpPing(ip, server.port);
       if (rtt > 0) {
-        steps[2] = {
-          ...steps[2],
+        steps[3] = {
+          ...steps[3],
           status: 'PASSED',
-          summaryFa: `سرور در دسترس است (پینگ پایه ${toPersianDigits(rtt)} ms).`
+          summaryFa: tr(
+            lang,
+            `سرور در دسترس است (پینگ پایه ${fmtNum(lang, rtt)} ms).`,
+            `Server is reachable (TCP ping ${rtt} ms).`,
+            `Сервер доступен (TCP-пинг ${rtt} ms).`
+          )
         };
       } else {
-        steps[2] = {
-          ...steps[2],
+        steps[3] = {
+          ...steps[3],
           status: 'FAILED',
-          summaryFa: 'سرور روی این پورت پاسخ نمی‌دهد یا توسط شبکه محدود شده است.',
-          tipFa: 'ابتدا «آپدیت اشتراک» را بزنید یا سرور دیگری را امتحان کنید.'
+          summaryFa: tr(lang, 'سرور روی این پورت پاسخ نمی‌دهد یا توسط شبکه محدود شده است.', 'Server/port did not respond or is blocked.', 'Сервер/порт не отвечает или заблокирован.'),
+          tipFa: tr(lang, 'ابتدا «آپدیت اشتراک» را بزنید یا سرور دیگری را امتحان کنید.', 'Update subscription or try another server.', 'Обновите подписку или выберите другой сервер.')
         };
       }
     }
   }
   emit();
 
-  // Step 4
-  steps[3] = { ...steps[3], status: 'RUNNING', summaryFa: 'در حال تست عبور واقعی ترافیک از هسته Xray...' };
+  // Step 5: Real Traffic via Xray
+  steps[4] = { ...steps[4], status: 'RUNNING', summaryFa: tr(lang, 'در حال تست عبور واقعی ترافیک از هسته Xray...', 'Testing real traffic through Xray...', 'Проверка реального трафика Xray...') };
   emit();
   let passed = false;
   if (xrayManager.isLocalProxyReady() && xrayManager.status.activeServerId === server.id) {
@@ -201,10 +329,16 @@ async function runDiagnostics(xrayManager, store, onProgress) {
     const loc = await resolveExitLocation(true, LOCAL_HTTP_PORT);
     if (loc) {
       passed = true;
-      steps[3] = {
-        ...steps[3],
+      const ms = Math.max(1, Date.now() - start);
+      steps[4] = {
+        ...steps[4],
         status: 'PASSED',
-        summaryFa: `ترافیک با موفقیت عبور می‌کند · موقعیت: ${loc.displayFa} (${toPersianDigits(Date.now() - start)} ms).`
+        summaryFa: tr(
+          lang,
+          `ترافیک با موفقیت عبور می‌کند · موقعیت: ${loc.displayFa} (${fmtNum(lang, ms)} ms).`,
+          `Traffic passes smoothly · Exit: ${loc.displayFa} (${ms} ms).`,
+          `Трафик проходит успешно · Локация: ${loc.displayFa} (${ms} ms).`
+        )
       };
     }
   }
@@ -212,32 +346,55 @@ async function runDiagnostics(xrayManager, store, onProgress) {
     const xrayMs = await xrayManager.testServerRealDelay(server);
     if (xrayMs > 0) {
       passed = true;
-      steps[3] = {
-        ...steps[3],
+      steps[4] = {
+        ...steps[4],
         status: 'PASSED',
-        summaryFa: `عبور ترافیک از هسته Xray تایید شد (پینگ واقعی ${toPersianDigits(xrayMs)} ms).`
+        summaryFa: tr(
+          lang,
+          `عبور ترافیک از هسته Xray تایید شد (پینگ واقعی ${fmtNum(lang, xrayMs)} ms).`,
+          `Xray traffic verified (real delay ${xrayMs} ms).`,
+          `Трафик через Xray подтверждён (${xrayMs} ms).`
+        )
       };
     } else {
-      steps[3] = {
-        ...steps[3],
+      steps[4] = {
+        ...steps[4],
         status: 'FAILED',
-        summaryFa: 'ترافیک اینترنت از این سرور عبور نمی‌کند.',
-        tipFa: 'ساعت ویندوز را روی تنظیم خودکار بگذارید، اشتراک را آپدیت کنید یا سرور دیگری انتخاب کنید.'
+        summaryFa: tr(lang, 'ترافیک اینترنت از این سرور عبور نمی‌کند.', 'Internet traffic is not passing through this server.', 'Интернет-трафик не проходит через сервер.'),
+        tipFa: tr(
+          lang,
+          'ساعت ویندوز را روی تنظیم خودکار بگذارید، اشتراک را آپدیت کنید یا سرور دیگری انتخاب کنید.',
+          'Enable Windows Automatic Time sync, update subscription, or switch servers.',
+          'Проверьте автосинхронизацию времени, обновите подписку или смените сервер.'
+        )
       };
     }
   }
 
-  let overall = 'همه‌چیز سالم است! اینترنت، سرور و عبور ترافیک تایید شدند.';
-  let action = 'می‌توانید با خیال راحت از اتصال استفاده کنید.';
+  let overall = tr(
+    lang,
+    'همه‌چیز سالم است! اینترنت، DNS، سرور و عبور ترافیک تایید شدند.',
+    'Everything is healthy! Internet, DNS, Server & Traffic verified.',
+    'Всё отлично! Интернет, DNS, сервер и трафик работают.'
+  );
+  let action = tr(
+    lang,
+    'می‌توانید با خیال راحت از اتصال استفاده کنید.',
+    'You are ready to browse securely or run Speed Test.',
+    'Можно спокойно пользоваться или запустить тест скорости.'
+  );
   if (steps[1].status === 'FAILED') {
-    overall = 'مشکل از وضعیت حجم یا اعتبار اشتراک است.';
-    action = 'پس از تمدید اشتراک، دکمه «آپدیت اشتراک» را بزنید.';
+    overall = tr(lang, 'DNS سیستم دچار اختلال است.', 'System DNS resolution failed.', 'Сбой DNS системы.');
+    action = tr(lang, 'DNS کارت شبکه ویندوز را روی 1.1.1.1 تنظیم کنید.', 'Set Windows DNS to 1.1.1.1 / 8.8.8.8.', 'Установите DNS 1.1.1.1 / 8.8.8.8 в Windows.');
   } else if (steps[2].status === 'FAILED') {
-    overall = 'سیستم شما به سرور VPN دسترسی ندارد.';
-    action = 'دکمه «آپدیت اشتراک» را بزنید یا سرور دیگری را امتحان کنید.';
+    overall = tr(lang, 'مشکل از وضعیت حجم یا اعتبار اشتراک است.', 'Subscription quota or validity issue.', 'Проблема со сроком или трафиком подписки.');
+    action = tr(lang, 'پس از تمدید اشتراک، دکمه «آپدیت اشتراک» را بزنید.', 'Renew and click Update Sub.', 'Продлите подписку и обновите её.');
   } else if (steps[3].status === 'FAILED') {
-    overall = 'دسترسی به سرور وجود دارد اما ترافیک عبور نمی‌کند.';
-    action = 'تنظیم خودکار تاریخ و ساعت ویندوز را چک کنید و سرور دیگری را تست بگیرید.';
+    overall = tr(lang, 'سیستم شما به سرور VPN دسترسی ندارد.', 'Cannot reach the VPN server.', 'Нет доступа к серверу VPN.');
+    action = tr(lang, 'دکمه «آپدیت اشتراک» را بزنید یا سرور دیگری را امتحان کنید.', 'Update subscription or test another server.', 'Обновите подписку или выберите другой сервер.');
+  } else if (steps[4].status === 'FAILED') {
+    overall = tr(lang, 'دسترسی به سرور وجود دارد اما ترافیک عبور نمی‌کند.', 'Server reachable, but tunnel traffic blocked.', 'Сервер доступен, но трафик не проходит.');
+    action = tr(lang, 'تنظیم خودکار تاریخ و ساعت ویندوز را چک کنید و سرور دیگری را تست بگیرید.', 'Check Automatic Date/Time and try another server.', 'Проверьте авто-время Windows и выберите другой сервер.');
   }
   emit(false, overall, action);
 }

@@ -30,10 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocationOn
@@ -78,10 +78,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.sourcvpn.app.R
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.SubscriptionGroup
 import com.sourcvpn.app.data.model.VpnConnectionState
 import com.sourcvpn.app.data.model.VpnRuntimeStatus
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
@@ -104,6 +106,7 @@ fun HomeScreen(
     onRefreshSubscription: (String) -> Unit,
     onAcceptNewStaticLocation: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val vpnStatus = uiState.vpnStatus
     val selectedServer = uiState.selectedServer
     val selectedSub = uiState.selectedSubscription
@@ -164,7 +167,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "اتصال امن و پرسرعت Xray",
+                        text = strings.homeTagline,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -189,7 +192,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "IP ثابت",
+                            text = strings.staticIpBadge,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.secondary,
                             maxLines = 1,
@@ -407,14 +410,15 @@ private fun ConnectHeroButton(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
+                val strings = LocalAppStrings.current
                 Text(
                     text = when (vpnStatus.state) {
-                        VpnConnectionState.DISCONNECTED, VpnConnectionState.ERROR -> "اتصال"
-                        VpnConnectionState.CONNECTING -> "اتصال..."
-                        VpnConnectionState.VERIFYING_TRAFFIC -> "بررسی ترافیک"
-                        VpnConnectionState.RECONNECTING_STATIC_IP -> "اتصال مجدد"
-                        VpnConnectionState.CONNECTED_VERIFIED -> "متصل"
-                        VpnConnectionState.CONNECTED_NO_TRAFFIC -> "بدون ترافیک"
+                        VpnConnectionState.DISCONNECTED, VpnConnectionState.ERROR -> strings.connect
+                        VpnConnectionState.CONNECTING -> strings.connecting
+                        VpnConnectionState.VERIFYING_TRAFFIC -> strings.verifyingTraffic
+                        VpnConnectionState.RECONNECTING_STATIC_IP -> strings.reconnecting
+                        VpnConnectionState.CONNECTED_VERIFIED -> strings.connected
+                        VpnConnectionState.CONNECTED_NO_TRAFFIC -> strings.noTraffic
                     },
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = accentColor
@@ -460,6 +464,25 @@ private fun StatusPillBanner(
         )
     }
 
+    val strings = LocalAppStrings.current
+    val pillText = if (strings.language == AppLanguage.FA) {
+        vpnStatus.statusDetailFa
+    } else {
+        when (vpnStatus.state) {
+            VpnConnectionState.DISCONNECTED -> strings.disconnectedDefault
+            VpnConnectionState.CONNECTING -> strings.connecting
+            VpnConnectionState.VERIFYING_TRAFFIC -> strings.verifyingTraffic
+            VpnConnectionState.RECONNECTING_STATIC_IP -> strings.reconnecting
+            VpnConnectionState.CONNECTED_VERIFIED -> buildString {
+                append(strings.connected)
+                val ping = vpnStatus.verifiedLatencyMs
+                if (ping != null && ping > 0) append(" (${ping} ms)")
+            }
+            VpnConnectionState.CONNECTED_NO_TRAFFIC -> strings.noTraffic
+            VpnConnectionState.ERROR -> vpnStatus.statusDetailFa
+        }
+    }
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             shape = RoundedCornerShape(50),
@@ -473,7 +496,7 @@ private fun StatusPillBanner(
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = vpnStatus.statusDetailFa,
+                    text = pillText,
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = tint
                 )
@@ -483,7 +506,7 @@ private fun StatusPillBanner(
         if (vpnStatus.isConnected && connectedDurationMillis > 0L) {
             Spacer(Modifier.height(7.dp))
             Text(
-                text = "مدت اتصال: ${JalaliCalendar.formatDuration(connectedDurationMillis)}",
+                text = "${strings.sessionDuration}: ${JalaliCalendar.formatDuration(connectedDurationMillis)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -502,7 +525,7 @@ private fun StatusPillBanner(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("بررسی علت مشکل اتصال", style = MaterialTheme.typography.labelMedium)
+                Text(strings.diagnoseIssueBtn, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -513,6 +536,7 @@ private fun LiveTelemetryCard(
     vpnStatus: VpnRuntimeStatus,
     onAcceptNewStaticLocation: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -532,7 +556,7 @@ private fun LiveTelemetryCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.ArrowDownward, null, tint = MintEmerald, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("دانلود", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(strings.downloadLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
                         text = JalaliCalendar.formatSpeed(vpnStatus.downloadSpeedBps),
@@ -557,7 +581,7 @@ private fun LiveTelemetryCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.ArrowUpward, null, tint = SkyCyan, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("آپلود", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(strings.uploadLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
                         text = JalaliCalendar.formatSpeed(vpnStatus.uploadSpeedBps),
@@ -595,7 +619,7 @@ private fun LiveTelemetryCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "موقعیت خروجی تاییدشده:",
+                            text = strings.verifiedExitLocation,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -617,7 +641,7 @@ private fun LiveTelemetryCard(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "هشدار تغییر کشور/شهر: موقعیت ثابت قبلی (${vpnStatus.expectedPinnedLocationFa ?: "نامشخص"}) بوده است.",
+                                text = "${strings.staticLocationChangedPrefix} (${vpnStatus.expectedPinnedLocationFa ?: "—"}).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = AmberWarn
                             )
@@ -630,7 +654,7 @@ private fun LiveTelemetryCard(
                                     contentColor = AmberWarn
                                 )
                             ) {
-                                Text("تایید همین کشور و شهر به عنوان موقعیت ثابت", style = MaterialTheme.typography.labelSmall)
+                                Text(strings.acceptNewLocationBtn, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -673,9 +697,10 @@ private fun SelectedServerCard(
 
             Spacer(Modifier.width(12.dp))
 
+            val strings = LocalAppStrings.current
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "سرور انتخاب‌شده",
+                    text = strings.selectedServerLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -718,7 +743,7 @@ private fun SelectedServerCard(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         ) {
                             Text(
-                                text = "IP ثابت",
+                                text = strings.staticIpBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
@@ -737,12 +762,12 @@ private fun SelectedServerCard(
                 Spacer(Modifier.height(5.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "تغییر",
+                        text = strings.changeLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Icon(
-                        imageVector = Icons.Rounded.ChevronLeft,
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
@@ -796,8 +821,9 @@ private fun ActiveSubscriptionQuotaCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val strings = LocalAppStrings.current
                     Text(
-                        text = "آخرین به‌روزرسانی: $lastUpdatedText",
+                        text = "${strings.lastUpdatePrefix} $lastUpdatedText",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -805,6 +831,7 @@ private fun ActiveSubscriptionQuotaCard(
 
                 Spacer(Modifier.width(8.dp))
 
+                val stringsBtn = LocalAppStrings.current
                 FilledTonalButton(
                     onClick = onRefresh,
                     enabled = !isRefreshing,
@@ -820,14 +847,14 @@ private fun ActiveSubscriptionQuotaCard(
                         CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "در حال آپدیت...",
+                            text = stringsBtn.updatingSubBtn,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                             softWrap = false
                         )
                     } else {
                         Text(
-                            text = "آپدیت اشتراک",
+                            text = stringsBtn.updateSubBtn,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                             softWrap = false
@@ -870,8 +897,9 @@ private fun ActiveSubscriptionQuotaCard(
                     color = if (isExpired) CoralError else MaterialTheme.colorScheme.secondary
                 )
                 if (subscription.expireTimestampSeconds > 0L) {
+                    val stringsExp = LocalAppStrings.current
                     Text(
-                        text = "انقضا: $shamsiExpiry",
+                        text = "${stringsExp.expiryPrefix} $shamsiExpiry",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -887,6 +915,7 @@ private fun EmptyOnboardingCard(
     onImportClipboard: () -> Unit,
     onScanQr: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -900,13 +929,13 @@ private fun EmptyOnboardingCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "هنوز اشتراک یا کانفیگی اضافه نکرده‌اید",
+                text = strings.emptyOnboardingTitle,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "لینک اشتراک یا کانفیگ VLESS / VMess / Trojan / Hysteria2 / WireGuard / SS را کپی کنید و با یک لمس وارد نمایید.",
+                text = strings.emptyOnboardingBody,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -925,7 +954,7 @@ private fun EmptyOnboardingCard(
                     Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "افزودن از کلیپ‌بورد",
+                        text = strings.importFromClipboard,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1,
                         softWrap = false
@@ -940,7 +969,7 @@ private fun EmptyOnboardingCard(
                     Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "اسکن QR",
+                        text = strings.scanQr,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false
@@ -953,12 +982,13 @@ private fun EmptyOnboardingCard(
 
 @Composable
 fun PingBadge(pingMs: Int?) {
+    val strings = LocalAppStrings.current
     val (text, color) = when {
         pingMs == null -> "—" to MaterialTheme.colorScheme.onSurfaceVariant
-        pingMs < 0 -> "قطع" to CoralError
-        pingMs <= 250 -> "${JalaliCalendar.toPersianDigits(pingMs)} ms" to MintEmerald
-        pingMs <= 600 -> "${JalaliCalendar.toPersianDigits(pingMs)} ms" to AmberWarn
-        else -> "${JalaliCalendar.toPersianDigits(pingMs)} ms" to CoralError
+        pingMs < 0 -> strings.pingOffline to CoralError
+        pingMs <= 250 -> "${strings.formatDigits(pingMs)} ms" to MintEmerald
+        pingMs <= 600 -> "${strings.formatDigits(pingMs)} ms" to AmberWarn
+        else -> "${strings.formatDigits(pingMs)} ms" to CoralError
     }
     Surface(
         shape = RoundedCornerShape(8.dp),

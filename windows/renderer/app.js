@@ -3,7 +3,16 @@
 // --- Minimal Persian / Jalali Formatters for Renderer ---
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
+function t(key) {
+  return window.SourcI18n ? window.SourcI18n.t(key) : key;
+}
+
+function getLang() {
+  return window.SourcI18n ? window.SourcI18n.getLang() : 'fa';
+}
+
 function toFa(v) {
+  if (getLang() !== 'fa') return String(v ?? '');
   return String(v ?? '').replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
 }
 
@@ -249,7 +258,7 @@ function applyPingBadge(el, pingMs) {
   if (pingMs === null || pingMs === undefined) {
     el.textContent = '—';
   } else if (pingMs < 0) {
-    el.textContent = 'قطع';
+    el.textContent = t('pingOffline');
     el.classList.add('bad');
   } else {
     el.textContent = `${toFa(pingMs)} ms`;
@@ -282,36 +291,45 @@ function renderHome() {
     wrap.classList.add('state-connected');
     pill.classList.add('state-connected');
     if (tbDot) tbDot.classList.add('state-connected');
-    label.textContent = 'متصل';
+    label.textContent = t('connected');
   } else if (st === 'CONNECTED_NO_TRAFFIC') {
     wrap.classList.add('state-warn');
     pill.classList.add('state-warn');
     if (tbDot) tbDot.classList.add('state-warn');
-    label.textContent = 'بدون ترافیک';
+    label.textContent = t('noTraffic');
   } else if (st === 'CONNECTING' || st === 'VERIFYING_TRAFFIC') {
     wrap.classList.add('state-busy');
     pill.classList.add('state-busy');
     if (tbDot) tbDot.classList.add('state-busy');
-    label.textContent = st === 'VERIFYING_TRAFFIC' ? 'بررسی ترافیک' : 'اتصال...';
+    label.textContent = st === 'VERIFYING_TRAFFIC' ? t('verifying') : t('connecting');
   } else if (st === 'ERROR') {
     wrap.classList.add('state-error');
     pill.classList.add('state-error');
     if (tbDot) tbDot.classList.add('state-error');
-    label.textContent = 'اتصال';
+    label.textContent = t('connect');
   } else {
     wrap.classList.add('state-disconnected');
     pill.classList.add('state-disconnected');
     if (tbDot) tbDot.classList.add('state-disconnected');
-    label.textContent = 'اتصال';
+    label.textContent = t('connect');
   }
 
-  document.getElementById('statusDetailText').textContent = vpnStatus.statusDetailFa || 'اتصال برقرار نیست';
+  let statusTxt = vpnStatus.statusDetailFa || t('disconnected');
+  if (getLang() !== 'fa') {
+    if (st === 'DISCONNECTED') statusTxt = t('disconnected');
+    else if (st === 'CONNECTING') statusTxt = t('connecting');
+    else if (st === 'VERIFYING_TRAFFIC') statusTxt = t('verifying');
+    else if (st === 'CONNECTED_VERIFIED') {
+      statusTxt = vpnStatus.verifiedLatencyMs > 0 ? `${t('connected')} (${vpnStatus.verifiedLatencyMs} ms)` : t('connected');
+    } else if (st === 'CONNECTED_NO_TRAFFIC') statusTxt = t('noTraffic');
+  }
+  document.getElementById('statusDetailText').textContent = statusTxt;
 
   const isConn = st === 'CONNECTED_VERIFIED' || st === 'CONNECTED_NO_TRAFFIC';
   const timerEl = document.getElementById('sessionTimer');
   timerEl.classList.toggle('hidden', !(isConn && vpnStatus.connectedSinceMillis > 0));
   if (isConn && vpnStatus.connectedSinceMillis > 0) {
-    timerEl.textContent = `مدت اتصال: ${formatDuration(Date.now() - vpnStatus.connectedSinceMillis)}`;
+    timerEl.textContent = `${t('sessionDuration')}: ${formatDuration(Date.now() - vpnStatus.connectedSinceMillis)}`;
   }
 
   const telCard = document.getElementById('telemetryCard');
@@ -483,20 +501,20 @@ function renderSubscriptions() {
       refBtn.className = 'btn btn-tonal btn-sm';
       const isRef = refreshingSubIds.has(sub.id);
       refBtn.disabled = isRef;
-      refBtn.textContent = isRef ? 'آپدیت...' : 'آپدیت اشتراک';
+      refBtn.textContent = isRef ? t('updatingSub') : t('updateSub');
       refBtn.onclick = () => refreshSubscription(sub.id);
       actions.appendChild(refBtn);
     }
 
     const renBtn = document.createElement('button');
     renBtn.className = 'btn btn-outline btn-sm';
-    renBtn.textContent = 'تغییر نام';
+    renBtn.textContent = t('subRename');
     renBtn.onclick = () => openRenameDialog(sub);
     actions.appendChild(renBtn);
 
     const staticBtn = document.createElement('button');
     staticBtn.className = 'btn btn-outline btn-sm';
-    staticBtn.textContent = sub.isStaticIp ? 'لغو IP ثابت' : 'IP ثابت';
+    staticBtn.textContent = sub.isStaticIp ? t('subStaticOn') : t('subStaticOff');
     staticBtn.onclick = async () => {
       const res = await window.sourcApi.setSubscriptionStaticIp(sub.id, !sub.isStaticIp);
       showToast(res.messageFa);
@@ -504,19 +522,25 @@ function renderSubscriptions() {
     actions.appendChild(staticBtn);
 
     if (!sub.isStandalone) {
+      const subQrBtn = document.createElement('button');
+      subQrBtn.className = 'btn btn-outline btn-sm';
+      subQrBtn.textContent = t('subQrCode');
+      subQrBtn.onclick = () => openShareSubDialog(sub);
+      actions.appendChild(subQrBtn);
+
       const copyBtn = document.createElement('button');
       copyBtn.className = 'btn btn-outline btn-sm';
-      copyBtn.textContent = 'کپی لینک';
+      copyBtn.textContent = t('subCopyLink');
       copyBtn.onclick = async () => {
         await window.sourcApi.copyText(sub.url);
-        showToast('لینک اشتراک کپی شد.');
+        showToast(t('subLinkCopied'));
       };
       actions.appendChild(copyBtn);
     }
 
     const delBtn = document.createElement('button');
     delBtn.className = 'btn btn-danger btn-sm';
-    delBtn.textContent = 'حذف';
+    delBtn.textContent = t('subDelete');
     delBtn.onclick = async () => {
       if (confirm(`آیا اشتراک «${sub.name}» و سرورهای آن حذف شود؟`)) {
         const res = await window.sourcApi.deleteSubscription(sub.id);
@@ -721,15 +745,87 @@ function renderSettings() {
   document.getElementById('settingMux').checked = Boolean(s.enableMux);
   document.getElementById('settingLaunchStartup').checked = Boolean(s.launchOnStartup);
   document.getElementById('settingMinTray').checked = s.minimizeToTray !== false;
+
+  const lanCheck = document.getElementById('settingLanShare');
+  if (lanCheck) lanCheck.checked = Boolean(s.lanProxyShareEnabled);
+  const lanBadge = document.getElementById('lanShareStatusBadge');
+  if (lanBadge) lanBadge.classList.toggle('hidden', !s.lanProxyShareEnabled);
+  renderLanGuide();
+}
+
+function renderLanGuide() {
+  const listEl = document.getElementById('lanGuideList');
+  if (!listEl) return;
+  listEl.textContent = '';
+  const items = t('lanGuideItems') || [];
+  for (const item of items) {
+    const card = document.createElement('div');
+    card.className = 'lan-guide-card';
+    const h4 = document.createElement('h4');
+    h4.textContent = item.title;
+    const ol = document.createElement('ol');
+    for (const step of item.steps || []) {
+      const li = document.createElement('li');
+      li.textContent = step;
+      ol.appendChild(li);
+    }
+    card.append(h4, ol);
+    listEl.appendChild(card);
+  }
+}
+
+async function refreshLanShareInfo() {
+  const listEl = document.getElementById('lanIpList');
+  if (!listEl) return;
+  try {
+    const info = await window.sourcApi.getLanShareInfo();
+    listEl.textContent = '';
+    const ips = info?.ips || [];
+    if (ips.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'muted small-label';
+      p.textContent = t('lanNoIp');
+      listEl.appendChild(p);
+      return;
+    }
+    for (const item of ips) {
+      const row = document.createElement('div');
+      row.className = 'lan-ip-row';
+      const meta = document.createElement('div');
+      meta.className = 'lan-ip-meta';
+      const lbl = document.createElement('span');
+      lbl.className = 'muted small-label';
+      lbl.textContent = `${item.kind} · ${item.interfaceName}`;
+      const addr = document.createElement('span');
+      addr.className = 'lan-ip-addr';
+      addr.textContent = `${item.ip} : ${info.httpPort}`;
+      meta.append(lbl, addr);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn btn-tonal btn-sm';
+      copyBtn.textContent = t('lanCopyBtn');
+      copyBtn.onclick = async () => {
+        await window.sourcApi.copyText(item.ip);
+        showToast(`${item.ip} — ${t('lanCopied')}`);
+      };
+      row.append(meta, copyBtn);
+      listEl.appendChild(row);
+    }
+  } catch {
+    // ignore
+  }
 }
 
 function renderLogs() {
   const pre = document.getElementById('logsPre');
-  pre.textContent = logs.length > 0 ? logs.join('\n') : 'لاگی ثبت نشده است.';
+  pre.textContent = logs.length > 0 ? logs.join('\n') : t('logsEmpty');
   pre.scrollTop = pre.scrollHeight;
 }
 
 function renderAll() {
+  const lang = appState.settings?.language || 'fa';
+  if (window.SourcI18n) window.SourcI18n.setLanguage(lang);
   applyTheme();
   renderHome();
   renderSubscriptions();
@@ -903,12 +999,33 @@ function showUpdateDialog(info) {
 async function openShareConfigDialog(srv) {
   const res = await window.sourcApi.getServerShareQr(srv.id);
   if (!res || !res.ok) {
-    showToast(res?.messageFa || 'خطا در ساخت کد QR کانفیگ.');
+    showToast(res?.messageFa || 'QR error');
     return;
   }
+  const titleEl = document.getElementById('shareDialogTitle');
+  const descEl = document.getElementById('shareDialogDesc');
+  if (titleEl) titleEl.textContent = t('shareCfgTitle');
+  if (descEl) descEl.textContent = t('shareCfgDesc');
   setRichEmojiText(document.getElementById('shareCfgSubName'), res.name || srv.name);
   document.getElementById('shareCfgProtoBadge').textContent = res.protocol || srv.protocol;
-  document.getElementById('shareQrContainer').innerHTML = res.qrSvg || '<span class="muted small-label">QR در دسترس نیست</span>';
+  document.getElementById('shareQrContainer').innerHTML = res.qrSvg || '<span class="muted small-label">QR unavailable</span>';
+  document.getElementById('shareCfgUriBox').value = res.uri || '';
+  document.getElementById('shareConfigDialog').showModal();
+}
+
+async function openShareSubDialog(sub) {
+  const res = await window.sourcApi.getSubShareQr(sub.id);
+  if (!res || !res.ok) {
+    showToast(res?.messageFa || 'QR error');
+    return;
+  }
+  const titleEl = document.getElementById('shareDialogTitle');
+  const descEl = document.getElementById('shareDialogDesc');
+  if (titleEl) titleEl.textContent = t('shareSubTitle');
+  if (descEl) descEl.textContent = t('shareSubDesc');
+  setRichEmojiText(document.getElementById('shareCfgSubName'), res.name || sub.name);
+  document.getElementById('shareCfgProtoBadge').textContent = 'SUB';
+  document.getElementById('shareQrContainer').innerHTML = res.qrSvg || '<span class="muted small-label">QR unavailable</span>';
   document.getElementById('shareCfgUriBox').value = res.uri || '';
   document.getElementById('shareConfigDialog').showModal();
 }
@@ -1236,6 +1353,49 @@ function bindEvents() {
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.onclick = () => window.sourcApi.updateSettings({ themeMode: btn.dataset.themeChoice });
   });
+  document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+    btn.onclick = () => window.sourcApi.updateSettings({ language: btn.dataset.langChoice });
+  });
+
+  // Exclusive smooth accordion behavior in Settings
+  const allAccordions = document.querySelectorAll('.settings-accordion');
+  allAccordions.forEach((acc) => {
+    acc.addEventListener('toggle', () => {
+      if (acc.open) {
+        allAccordions.forEach((other) => {
+          if (other !== acc && other.open) other.open = false;
+        });
+        if (acc.dataset.acc === 'lan') refreshLanShareInfo();
+      }
+    });
+  });
+
+  // LAN Share setup & guide tabs
+  document.querySelectorAll('[data-lan-tab]').forEach((btn) => {
+    btn.onclick = () => {
+      const target = btn.dataset.lanTab;
+      document.querySelectorAll('[data-lan-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+      document.getElementById('lanPaneSetup')?.classList.toggle('hidden', target !== 'setup');
+      document.getElementById('lanPaneGuide')?.classList.toggle('hidden', target !== 'guide');
+    };
+  });
+  const lanToggle = document.getElementById('settingLanShare');
+  if (lanToggle) {
+    lanToggle.onchange = async (e) => {
+      await window.sourcApi.updateSettings({ lanProxyShareEnabled: e.target.checked });
+      refreshLanShareInfo();
+    };
+  }
+  const lanRefreshBtn = document.getElementById('lanRefreshIpsBtn');
+  if (lanRefreshBtn) lanRefreshBtn.onclick = () => refreshLanShareInfo();
+  const lanFwBtn = document.getElementById('lanFirewallBtn');
+  if (lanFwBtn) {
+    lanFwBtn.onclick = async () => {
+      const res = await window.sourcApi.enableLanFirewall();
+      if (res?.messageFa) showToast(res.messageFa);
+    };
+  }
+
   document.getElementById('settingLaunchStartup').onchange = (e) =>
     window.sourcApi.updateSettings({ launchOnStartup: e.target.checked });
   document.getElementById('settingMinTray').onchange = (e) =>
@@ -1346,15 +1506,31 @@ window.sourcApi.onSpeedTestUpdate((res) => {
   document.getElementById('stPingVal').textContent =
     res.pingMs != null ? `${toFa(res.pingMs)} / ${toFa(res.jitterMs || 0)} ms` : '—';
   document.getElementById('stProgressBar').style.width = `${Math.round((res.progress || 0) * 100)}%`;
-  setRichEmojiText(document.getElementById('stModeBadge'), res.exitLocationDisplayFa || res.serverLabel || 'تست سرعت');
+  setRichEmojiText(document.getElementById('stModeBadge'), res.exitLocationDisplayFa || res.serverLabel || t('speedTestTitle'));
   const phaseMap = {
-    PING: 'در حال اندازه‌گیری پینگ...',
-    DOWNLOAD: 'در حال تست سرعت دانلود...',
-    UPLOAD: 'در حال تست سرعت آپلود...',
-    DONE: 'تست سرعت با موفقیت انجام شد.',
-    ERROR: res.errorMessageFa || 'خطا در تست سرعت'
+    PING: t('speedPhasePing'),
+    DOWNLOAD: t('speedPhaseDown'),
+    UPLOAD: t('speedPhaseUp'),
+    DONE: t('speedPhaseDone'),
+    ERROR: res.errorMessageFa || t('speedPhaseErr')
   };
   document.getElementById('stPhaseText').textContent = phaseMap[res.phase] || '';
+
+  const qBox = document.getElementById('stQualityBox');
+  if (qBox) {
+    if (res.phase === 'DONE' && res.qualityRatingKey) {
+      const qMap = {
+        EXCELLENT: t('qualityExcellent'),
+        GOOD: t('qualityGood'),
+        FAIR: t('qualityFair'),
+        WEAK: t('qualityWeak')
+      };
+      qBox.textContent = qMap[res.qualityRatingKey] || '';
+      qBox.className = `speed-quality-box ${res.qualityRatingKey}`;
+    } else {
+      qBox.className = 'speed-quality-box hidden';
+    }
+  }
 });
 
 window.sourcApi.onDiagnosticsUpdate((report) => {
@@ -1372,7 +1548,7 @@ window.sourcApi.onDiagnosticsUpdate((report) => {
     if (s.tipFa) {
       const tip = document.createElement('div');
       tip.className = 'muted small-label';
-      tip.textContent = `راهنما: ${s.tipFa}`;
+      tip.textContent = `${t('tipPrefix')} ${s.tipFa}`;
       row.appendChild(tip);
     }
     list.appendChild(row);
@@ -1394,7 +1570,7 @@ setInterval(() => {
     vpnStatus.connectedSinceMillis > 0
   ) {
     document.getElementById('sessionTimer').textContent =
-      `مدت اتصال: ${formatDuration(Date.now() - vpnStatus.connectedSinceMillis)}`;
+      `${t('sessionDuration')}: ${formatDuration(Date.now() - vpnStatus.connectedSinceMillis)}`;
   }
 }, 1000);
 

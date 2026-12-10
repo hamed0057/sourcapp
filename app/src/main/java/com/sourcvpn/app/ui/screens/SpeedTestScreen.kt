@@ -19,7 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.NetworkPing
@@ -27,7 +27,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,12 +60,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sourcvpn.app.data.model.SpeedTestPhase
 import com.sourcvpn.app.data.model.SpeedTestResult
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.PurpleAccent
 import com.sourcvpn.app.ui.theme.SkyCyan
-import com.sourcvpn.app.util.JalaliCalendar
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,11 +78,11 @@ fun SpeedTestScreen(
     onStartTest: () -> Unit,
     onStopTest: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val isRunning = result.phase == SpeedTestPhase.PING ||
         result.phase == SpeedTestPhase.DOWNLOAD ||
         result.phase == SpeedTestPhase.UPLOAD
 
-    // Battery & data protection: stop speed test cleanly if user navigates away
     DisposableEffect(Unit) {
         onDispose {
             onStopTest()
@@ -94,13 +95,22 @@ fun SpeedTestScreen(
         label = "speedGauge"
     )
 
+    val phaseText = when (result.phase) {
+        SpeedTestPhase.IDLE -> strings.speedPhaseIdle
+        SpeedTestPhase.PING -> strings.speedPhasePing
+        SpeedTestPhase.DOWNLOAD -> strings.speedPhaseDownload
+        SpeedTestPhase.UPLOAD -> strings.speedPhaseUpload
+        SpeedTestPhase.DONE -> strings.speedPhaseDone
+        SpeedTestPhase.ERROR -> strings.speedPhaseError
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("تست سرعت", style = MaterialTheme.typography.titleLarge) },
+                title = { Text(strings.speedTestTitle, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "بازگشت")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -139,7 +149,7 @@ fun SpeedTestScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (isVpnConnected) "تست از طریق VPN · $activeServerName" else "تست روی اینترنت مستقیم گوشی (VPN خاموش است)",
+                        text = if (isVpnConnected) strings.speedViaVpnFmt(activeServerName) else strings.speedDirectMode,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isVpnConnected) MintEmerald else SkyCyan
                     )
@@ -199,7 +209,7 @@ fun SpeedTestScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = result.phase.labelFa,
+                        text = phaseText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -219,19 +229,55 @@ fun SpeedTestScreen(
                 )
             }
 
+            // Quality Verdict Banner (shown on DONE)
+            if (result.phase == SpeedTestPhase.DONE && result.qualityRatingKey.isNotBlank()) {
+                val (qualityText, qualityColor) = when (result.qualityRatingKey) {
+                    "EXCELLENT" -> strings.speedQualityExcellent to MintEmerald
+                    "GOOD" -> strings.speedQualityGood to SkyCyan
+                    "FAIR" -> strings.speedQualityFair to AmberWarn
+                    else -> strings.speedQualityWeak to CoralError
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = qualityColor.copy(alpha = 0.13f),
+                    border = BorderStroke(1.dp, qualityColor.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Verified, null, tint = qualityColor, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.speedQualityTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = qualityColor
+                            )
+                            Text(
+                                text = qualityText,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
             // Metrics 2x2 Grid
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SpeedMetricTile(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.ArrowDownward,
-                    label = "دانلود",
+                    label = strings.downloadLabel,
                     value = if (result.downloadMbps > 0.0) "${String.format(Locale.US, "%.1f", result.downloadMbps)} Mbps" else "—",
                     accent = MintEmerald
                 )
                 SpeedMetricTile(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.ArrowUpward,
-                    label = "آپلود",
+                    label = strings.uploadLabel,
                     value = if (result.uploadMbps > 0.0) "${String.format(Locale.US, "%.1f", result.uploadMbps)} Mbps" else "—",
                     accent = PurpleAccent
                 )
@@ -241,15 +287,15 @@ fun SpeedTestScreen(
                 SpeedMetricTile(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.NetworkPing,
-                    label = "پینگ (Ping)",
-                    value = result.pingMs?.let { "${JalaliCalendar.toPersianDigits(it)} ms" } ?: "—",
+                    label = strings.speedPingLabel,
+                    value = result.pingMs?.let { "${strings.formatDigits(it)} ms" } ?: "—",
                     accent = SkyCyan
                 )
                 SpeedMetricTile(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.Timeline,
-                    label = "جیتر (Jitter)",
-                    value = result.jitterMs?.let { "${JalaliCalendar.toPersianDigits(it)} ms" } ?: "—",
+                    label = strings.speedJitterLabel,
+                    value = result.jitterMs?.let { "${strings.formatDigits(it)} ms" } ?: "—",
                     accent = AmberWarn
                 )
             }
@@ -270,7 +316,7 @@ fun SpeedTestScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "موقعیت تست‌شده",
+                            text = strings.speedTestedLoc,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -318,13 +364,13 @@ fun SpeedTestScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (isRunning) "توقف تست سرعت" else "شروع تست سرعت",
+                    text = if (isRunning) strings.speedStopBtn else strings.speedStartBtn,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                 )
             }
 
             Text(
-                text = "متصل به سرورهای لبه Cloudflare Speedtest برای دقت بالا",
+                text = strings.speedFooterNote,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

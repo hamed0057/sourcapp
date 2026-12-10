@@ -393,8 +393,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startSpeedTest() {
         speedTestJob?.cancel()
+        val lang = repo.state.value.settings.language
         speedTestJob = viewModelScope.launch {
-            SpeedTestEngine.runSpeedTest { res ->
+            SpeedTestEngine.runSpeedTest(language = lang) { res ->
                 _speedTestResult.value = res
             }
         }
@@ -425,6 +426,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             emitMessage("موقعیت ثابت جدید ($newLabel) ذخیره شد.")
+        }
+    }
+
+    fun setLanProxyShareEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.updateSettings { it.copy(lanProxyShareEnabled = enabled) }
+            val status = VpnStateHolder.status.value
+            val lang = repo.state.value.settings.language
+            if (status.isActiveOrBusy && !status.activeServerId.isNullOrBlank()) {
+                SourcVpnService.startConnect(getApplication(), status.activeServerId)
+                val msg = when (lang) {
+                    com.sourcvpn.app.data.model.AppLanguage.EN ->
+                        if (enabled) "VPN Sharing enabled; reconnecting tunnel on LAN..." else "VPN Sharing disabled; reconnecting locally..."
+                    com.sourcvpn.app.data.model.AppLanguage.RU ->
+                        if (enabled) "Раздача VPN включена; переподключение в LAN..." else "Раздача VPN отключена; переподключение..."
+                    else ->
+                        if (enabled) "اشتراک‌گذاری VPN روشن شد؛ در حال اعمال روی اتصال فعال..." else "اشتراک‌گذاری VPN خاموش شد؛ در حال بازگشت به حالت محلی..."
+                }
+                emitMessage(msg)
+            } else {
+                val msg = when (lang) {
+                    com.sourcvpn.app.data.model.AppLanguage.EN ->
+                        if (enabled) "VPN Sharing enabled. Connect VPN to share." else "VPN Sharing disabled."
+                    com.sourcvpn.app.data.model.AppLanguage.RU ->
+                        if (enabled) "Раздача VPN включена. Подключите VPN." else "Раздача VPN отключена."
+                    else ->
+                        if (enabled) "اشتراک‌گذاری VPN روشن شد. اکنون VPN را متصل کنید." else "اشتراک‌گذاری VPN خاموش شد."
+                }
+                emitMessage(msg)
+            }
         }
     }
 

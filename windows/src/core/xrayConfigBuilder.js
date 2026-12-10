@@ -384,11 +384,13 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
   const primaryDns = (settings.primaryDns || '1.1.1.1').trim() || '1.1.1.1';
   const secondaryDns = (settings.secondaryDns || '8.8.8.8').trim() || '8.8.8.8';
 
+  const proxyListen = settings.lanProxyShareEnabled ? '0.0.0.0' : '127.0.0.1';
+
   const inbounds = [
     {
       tag: 'socks',
       port: LOCAL_SOCKS_PORT,
-      listen: '127.0.0.1',
+      listen: proxyListen,
       protocol: 'socks',
       settings: { auth: 'noauth', udp: true, userLevel: 8 },
       sniffing: { enabled: true, destOverride: ['http', 'tls', 'quic'], routeOnly: false }
@@ -396,7 +398,7 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
     {
       tag: 'http',
       port: LOCAL_HTTP_PORT,
-      listen: '127.0.0.1',
+      listen: proxyListen,
       protocol: 'http',
       settings: { userLevel: 8 },
       sniffing: { enabled: true, destOverride: ['http', 'tls'], routeOnly: false }

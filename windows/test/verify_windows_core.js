@@ -10,6 +10,8 @@ const parser = require('../src/core/configParser');
 const builder = require('../src/core/xrayConfigBuilder');
 const jalali = require('../src/core/jalali');
 const updateChecker = require('../src/core/updateChecker');
+const { evaluateQualityRating } = require('../src/core/speedTest');
+const windowsProxy = require('../src/core/windowsProxy');
 const qrcodeGenerator = require('qrcode-generator');
 const { DEFAULT_SETTINGS } = require('../src/core/store');
 
@@ -119,9 +121,23 @@ const qr = qrcodeGenerator(0, 'M');
 qr.addData(serializedUri, 'Byte');
 qr.make();
 assert.ok(qr.createSvgTag({ scalable: true }).includes('<svg'));
-assert.strictEqual(updateChecker.isNewerVersion('v3.5.0', '3.4.0'), true);
-assert.strictEqual(updateChecker.isNewerVersion('v3.4.0', '3.4.0'), false);
-assert.strictEqual(updateChecker.isNewerVersion('v3.3.9', '3.4.0'), false);
+assert.strictEqual(updateChecker.isNewerVersion('v3.6.0', '3.5.0'), true);
+assert.strictEqual(updateChecker.isNewerVersion('v3.5.0', '3.5.0'), false);
+assert.strictEqual(updateChecker.isNewerVersion('v3.4.9', '3.5.0'), false);
 console.log('  [PASS] URI Serializer round-trip, UTF-8 QR SVG & GitHub semver checker');
+
+// 7. v3.6.0 features: LAN Proxy Share 0.0.0.0 bind, LAN IP detector, Speed Quality Rating, Default language
+assert.strictEqual(DEFAULT_SETTINGS.lanProxyShareEnabled, false, 'LAN proxy share must default to false');
+assert.strictEqual(DEFAULT_SETTINGS.language, 'fa', 'Default language must be fa');
+const lanCfg = builder.buildWindowsVpnConfig(plainVlessSrv, { ...DEFAULT_SETTINGS, lanProxyShareEnabled: true });
+assert.strictEqual(lanCfg.inbounds[0].listen, '0.0.0.0');
+assert.strictEqual(lanCfg.inbounds[1].listen, '0.0.0.0');
+verifyWithXrayCore('LAN Proxy Share (0.0.0.0 bind)', lanCfg, XRAY_X64);
+assert.ok(Array.isArray(windowsProxy.detectLocalLanAddresses()), 'detectLocalLanAddresses must return array');
+assert.strictEqual(evaluateQualityRating(40, 120, 20), 'EXCELLENT');
+assert.strictEqual(evaluateQualityRating(15, 290, 45), 'GOOD');
+assert.strictEqual(evaluateQualityRating(5, 450, 90), 'FAIR');
+assert.strictEqual(evaluateQualityRating(1.5, 700, 150), 'WEAK');
+console.log('  [PASS] v3.6.0 LAN Proxy Share (0.0.0.0), LAN IP detector & Speed Quality Rating');
 
 console.log('ALL WINDOWS CORE & XRAY (x64 + ia32) TESTS PASSED!');

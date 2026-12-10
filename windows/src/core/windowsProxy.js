@@ -1,5 +1,6 @@
 'use strict';
 
+const os = require('os');
 const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 
@@ -186,11 +187,95 @@ async function cleanupStaleProxyOnStartup(httpPort = 10809) {
   }
 }
 
+function isPrivateIpv4(ip) {
+  const parts = String(ip || '').split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  return parts[0] === 10 || (parts[0] === 192 && parts[1] === 168) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31);
+}
+
+/**
+ * Discovers active local Hotspot, Wi-Fi, and Ethernet IPv4 addresses on Windows
+ * (filtering out loopback, link-local, Wintun/SourcVPN TUN adapters, and virtual WSL/Docker ranges where possible).
+ */
+function detectLocalLanAddresses() {
+  const results = [];
+  try {
+    const map = os.networkInterfaces();
+    for (const [ifaceName, list] of Object.entries(map || {})) {
+      const lower = String(ifaceName || '').toLowerCase();
+      if (
+        lower.includes('sourcvpn') ||
+        lower.includes('wintun') ||
+        lower.includes('loopback') ||
+        lower.includes('vethernet (wsl') ||
+        lower.includes('tailscale') ||
+        lower.includes('zerotier')
+      ) {
+        continue;
+      }
+      for (const info of list || []) {
+        if (!info || info.internal) continue;
+        const fam = info.family === 'IPv4' || info.family === 4;
+        if (!fam) continue;
+        const ip = String(info.address || '').trim();
+        if (!isPrivateIpv4(ip)) continue;
+        if (ip.startsWith('172.19.0.')) continue; // skip our own TUN gateway
+
+        let kind = 'LAN';
+        if (ip.startsWith('192.168.137.') || lower.includes('local area connection*') || lower.includes('hotspot')) {
+          kind = 'HOTSPOT';
+        } else if (lower.includes('wi-fi') || lower.includes('wifi') || lower.includes('wireless') || lower.includes('wlan')) {
+          kind = 'WIFI';
+        } else if (lower.includes('ethernet')) {
+          kind = 'ETHERNET';
+        }
+        results.push({ ip, interfaceName: ifaceName, kind });
+      }
+    }
+  } catch {
+    // ignore
+  }
+  const order = { HOTSPOT: 0, WIFI: 1, ETHERNET: 2, LAN: 3 };
+  const seen = new Set();
+  return results
+    .filter((r) => {
+      if (seen.has(r.ip)) return false;
+      seen.add(r.ip);
+      return true;
+    })
+    .sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
+}
+
+async function allowLanProxyFirewallRules(httpPort = 10809, socksPort = 10808) {
+  if (process.platform !== 'win32') return { ok: true };
+  // Delete old rule if present, then add clean inbound rules on Private profile only
+  await runExec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', 'name=SourcVPN LAN Proxy'], 5000);
+  const res = await runExec(
+    'netsh.exe',
+    [
+      'advfirewall',
+      'firewall',
+      'add',
+      'rule',
+      'name=SourcVPN LAN Proxy',
+      'dir=in',
+      'action=allow',
+      'protocol=TCP',
+      `localport=${httpPort},${socksPort}`,
+      'profile=private'
+    ],
+    8000
+  );
+  return { ok: res.ok, stdout: res.stdout, stderr: res.stderr };
+}
+
 module.exports = {
   isRunningAsAdmin,
   relaunchAsAdmin,
   enableSystemProxy,
   disableSystemProxy,
   disableSystemProxySync,
-  cleanupStaleProxyOnStartup
+  cleanupStaleProxyOnStartup,
+  detectLocalLanAddresses,
+  allowLanProxyFirewallRules
 };

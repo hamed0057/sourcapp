@@ -20,7 +20,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.sourcvpn.app.R
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.ThemeMode
+import com.sourcvpn.app.ui.i18n.AppStrings
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 
 val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
@@ -95,78 +98,82 @@ private val SourcLightColorScheme = lightColorScheme(
     onErrorContainer = Color(0xFF7F1D1D)
 )
 
-val SourcTypography = Typography(
+private fun buildTypography(fontFamily: FontFamily) = Typography(
     headlineLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 36.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 30.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 26.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     bodyLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 24.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.5.sp,
         lineHeight = 21.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 18.sp
     ),
     labelLarge = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = VazirmatnFontFamily,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp
     )
 )
 
+val SourcTypography = buildTypography(VazirmatnFontFamily)
+val LatinCyrillicTypography = buildTypography(FontFamily.SansSerif)
+
 @Composable
 fun SourcVpnTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
+    language: AppLanguage = AppLanguage.FA,
     content: @Composable () -> Unit
 ) {
     val useDark = when (themeMode) {
@@ -175,6 +182,9 @@ fun SourcVpnTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val colorScheme = if (useDark) SourcDarkColorScheme else SourcLightColorScheme
+    val layoutDirection = if (language == AppLanguage.FA) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val typography = if (language == AppLanguage.FA) SourcTypography else LatinCyrillicTypography
+    val strings = AppStrings.forLanguage(language)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -186,10 +196,13 @@ fun SourcVpnTheme(
         }
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides layoutDirection,
+        LocalAppStrings provides strings
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = SourcTypography,
+            typography = typography,
             content = content
         )
     }

@@ -67,7 +67,9 @@ class SourcRepository private constructor(private val appContext: Context) {
                 disabledDirectPresetIds = parsed.settings?.disabledDirectPresetIds ?: emptySet(),
                 customDirectDomains = parsed.settings?.customDirectDomains ?: emptyList(),
                 dismissedQuotaAlertKeys = parsed.settings?.dismissedQuotaAlertKeys ?: emptySet(),
-                ignoredUpdateVersion = parsed.settings?.ignoredUpdateVersion ?: ""
+                ignoredUpdateVersion = parsed.settings?.ignoredUpdateVersion ?: "",
+                language = parsed.settings?.language ?: com.sourcvpn.app.data.model.AppLanguage.FA,
+                themeMode = parsed.settings?.themeMode ?: com.sourcvpn.app.data.model.ThemeMode.DARK
             )
             @Suppress("USELESS_ELVIS")
             val safeServers = (parsed.servers ?: emptyList()).map { sanitizeServerForGson(it) }

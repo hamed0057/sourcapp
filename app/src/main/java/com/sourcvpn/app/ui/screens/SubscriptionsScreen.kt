@@ -94,6 +94,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.sourcvpn.app.core.ConfigSerializer
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.SubscriptionGroup
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
@@ -124,11 +125,13 @@ fun SubscriptionsScreen(
     onDeleteServer: (String) -> Unit,
     onCopyToast: (String) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var showManualAddDialog by remember { mutableStateOf(false) }
     var renameTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
     var deleteTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
+    var shareTargetSub by remember { mutableStateOf<SubscriptionGroup?>(null) }
     var shareTargetServer by remember { mutableStateOf<ServerConfig?>(null) }
 
     val subscriptions = uiState.persisted.subscriptions
@@ -147,22 +150,22 @@ fun SubscriptionsScreen(
         ) {
             Column {
                 Text(
-                    text = "اشتراک‌ها و سرورها",
+                    text = strings.subsTitle,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "${JalaliCalendar.toPersianDigits(subscriptions.size)} اشتراک · ${JalaliCalendar.toPersianDigits(allServers.size)} سرور",
+                    text = strings.subsCountFmt(subscriptions.size, allServers.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 IconButton(onClick = onRefreshAll) {
-                    Icon(Icons.Rounded.Sync, contentDescription = "به‌روزرسانی همه", tint = SkyCyan)
+                    Icon(Icons.Rounded.Sync, contentDescription = strings.refreshAllDesc, tint = SkyCyan)
                 }
                 IconButton(onClick = { showManualAddDialog = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "افزودن دستی", tint = MintEmerald)
+                    Icon(Icons.Rounded.Add, contentDescription = strings.manualAddDesc, tint = MintEmerald)
                 }
             }
         }
@@ -190,7 +193,7 @@ fun SubscriptionsScreen(
                     Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(17.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("افزودن از کلیپ‌بورد", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Text(strings.importFromClipboard, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
             }
 
             OutlinedButton(
@@ -201,13 +204,13 @@ fun SubscriptionsScreen(
             ) {
                 Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("اسکن QR", style = MaterialTheme.typography.labelMedium)
+                Text(strings.scanQr, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
             }
         }
 
         Spacer(Modifier.height(10.dp))
 
-        // Action & Filter Chips: "تست همه", "مرتب‌سازی پینگ", "علاقه‌مندی‌ها"
+        // Action & Filter Chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -227,18 +230,18 @@ fun SubscriptionsScreen(
                 if (uiState.isTestingAll) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AmberWarn)
                     Spacer(Modifier.width(6.dp))
-                    Text("تست ${uiState.testingProgressText}", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                    Text("${strings.testingPrefix} ${uiState.testingProgressText}", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                 } else {
                     Icon(Icons.Rounded.NetworkCheck, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("تست همه", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
+                    Text(strings.testAllBtn, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
                 }
             }
 
             FilterChip(
                 selected = uiState.sortByPing,
                 onClick = onToggleSortByPing,
-                label = { Text("مرتب‌سازی پینگ", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
+                label = { Text(strings.sortByPing, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(Icons.AutoMirrored.Rounded.Sort, null, modifier = Modifier.size(15.dp))
                 },
@@ -252,7 +255,7 @@ fun SubscriptionsScreen(
             FilterChip(
                 selected = uiState.onlyFavorites,
                 onClick = onToggleOnlyFavorites,
-                label = { Text("علاقه‌مندی", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
+                label = { Text(strings.favoritesOnly, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(
                         if (uiState.onlyFavorites) Icons.Rounded.Star else Icons.Rounded.StarOutline,
@@ -286,13 +289,13 @@ fun SubscriptionsScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "لیست اشتراک‌ها خالی است",
+                        text = strings.emptySubsTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "لینک اشتراک یا کانفیگ (VLESS / VMess / Trojan / Hysteria2 / WireGuard / Shadowsocks / SOCKS / Xray JSON) را کپی کنید و «افزودن از کلیپ‌بورد» را بزنید.",
+                        text = strings.emptySubsBody,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -329,10 +332,13 @@ fun SubscriptionsScreen(
                         onRefresh = { onRefreshSubscription(sub.id) },
                         onRenameClick = { renameTargetSub = sub },
                         onToggleStaticIp = { onSetStaticIp(sub.id, !sub.isStaticIp) },
+                        onShareSubQr = {
+                            if (sub.url.isNotBlank()) shareTargetSub = sub
+                        },
                         onCopyUrl = {
                             if (sub.url.isNotBlank()) {
                                 clipboard.setText(AnnotatedString(sub.url))
-                                onCopyToast("لینک اشتراک کپی شد.")
+                                onCopyToast(strings.subLinkCopied)
                             }
                         },
                         onDeleteClick = { deleteTargetSub = sub },
@@ -364,12 +370,12 @@ fun SubscriptionsScreen(
         var draft by remember(sub.id) { mutableStateOf(sub.name) }
         AlertDialog(
             onDismissRequest = { renameTargetSub = null },
-            title = { Text("تغییر نام اشتراک") },
+            title = { Text(strings.renameSubTitle) },
             text = {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    label = { Text("نام دلخواه اشتراک") },
+                    label = { Text(strings.renameSubLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -378,10 +384,10 @@ fun SubscriptionsScreen(
                 Button(onClick = {
                     onRenameSubscription(sub.id, draft)
                     renameTargetSub = null
-                }) { Text("ذخیره") }
+                }) { Text(strings.save) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTargetSub = null }) { Text("انصراف") }
+                TextButton(onClick = { renameTargetSub = null }) { Text(strings.cancel) }
             }
         )
     }
@@ -390,8 +396,8 @@ fun SubscriptionsScreen(
     deleteTargetSub?.let { sub ->
         AlertDialog(
             onDismissRequest = { deleteTargetSub = null },
-            title = { Text("حذف اشتراک") },
-            text = { Text("آیا مطمئن هستید می‌خواهید اشتراک «${sub.name}» و سرورهای آن را حذف کنید؟") },
+            title = { Text(strings.deleteSubTitle) },
+            text = { Text(strings.deleteSubConfirmFmt(sub.name)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -399,10 +405,128 @@ fun SubscriptionsScreen(
                         deleteTargetSub = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CoralError)
-                ) { Text("حذف") }
+                ) { Text(strings.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTargetSub = null }) { Text("انصراف") }
+                TextButton(onClick = { deleteTargetSub = null }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    // Subscription QR Code + Copy Link Dialog (NEW in v3.6.0)
+    shareTargetSub?.let { sub ->
+        val subUrl = sub.url
+        val qrBitmap = remember(subUrl) { QrCodeGenerator.generateBitmap(subUrl, 640) }
+        AlertDialog(
+            onDismissRequest = { shareTargetSub = null },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = strings.shareSubTitle,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MintEmerald.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "SUB",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MintEmerald,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = sub.name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (qrBitmap != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = strings.menuSubQrCode,
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .padding(10.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = strings.shareSubDesc,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(subUrl))
+                                onCopyToast(strings.subLinkCopied)
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MintEmerald,
+                                contentColor = Color(0xFF04221B)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = strings.copyLink,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, subUrl)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, strings.shareSubTitle))
+                            },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = strings.shareText,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { shareTargetSub = null }) { Text(strings.close) }
             }
         )
     }
@@ -419,7 +543,7 @@ fun SubscriptionsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "اشتراک‌گذاری کانفیگ",
+                        text = strings.shareConfigTitle,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.weight(1f)
                     )
@@ -459,7 +583,7 @@ fun SubscriptionsScreen(
                         ) {
                             Image(
                                 bitmap = qrBitmap.asImageBitmap(),
-                                contentDescription = "کد QR کانفیگ",
+                                contentDescription = strings.shareConfigTitle,
                                 modifier = Modifier
                                     .size(220.dp)
                                     .padding(10.dp)
@@ -467,7 +591,7 @@ fun SubscriptionsScreen(
                         }
                     }
                     Text(
-                        text = "این کد QR یا لینک شامل آخرین تغییرات ذخیره‌شده کانفیگ است و می‌توانید آن را روی گوشی دیگر یا نسخه ویندوز وارد کنید.",
+                        text = strings.shareConfigDesc,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -494,7 +618,7 @@ fun SubscriptionsScreen(
                         Button(
                             onClick = {
                                 clipboard.setText(AnnotatedString(shareUri))
-                                onCopyToast("لینک کانفیگ کپی شد.")
+                                onCopyToast(strings.configLinkCopied)
                             },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
@@ -506,7 +630,7 @@ fun SubscriptionsScreen(
                             Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "کپی لینک",
+                                text = strings.copyLink,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 softWrap = false
@@ -518,7 +642,7 @@ fun SubscriptionsScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, shareUri)
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "ارسال کانفیگ"))
+                                context.startActivity(Intent.createChooser(sendIntent, strings.shareConfigTitle))
                             },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
@@ -526,7 +650,7 @@ fun SubscriptionsScreen(
                             Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "ارسال متنی",
+                                text = strings.shareText,
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
                                 softWrap = false
@@ -536,7 +660,7 @@ fun SubscriptionsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { shareTargetServer = null }) { Text("بستن") }
+                TextButton(onClick = { shareTargetServer = null }) { Text(strings.close) }
             }
         )
     }
@@ -554,6 +678,7 @@ private fun SubscriptionCard(
     onRefresh: () -> Unit,
     onRenameClick: () -> Unit,
     onToggleStaticIp: () -> Unit,
+    onShareSubQr: () -> Unit,
     onCopyUrl: () -> Unit,
     onDeleteClick: () -> Unit,
     onSelectServer: (ServerConfig) -> Unit,
@@ -563,6 +688,7 @@ private fun SubscriptionCard(
     onEditServer: (ServerConfig) -> Unit,
     onDeleteServer: (String) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     val isExpired = JalaliCalendar.isExpired(subscription.expireTimestampSeconds)
@@ -627,7 +753,7 @@ private fun SubscriptionCard(
                                     Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(11.dp))
                                     Spacer(Modifier.width(3.dp))
                                     Text(
-                                        text = "IP ثابت",
+                                        text = strings.staticIpBadge,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.secondary,
                                         maxLines = 1,
@@ -639,9 +765,9 @@ private fun SubscriptionCard(
                     }
                     Text(
                         text = if (subscription.isStandalone) {
-                            "${JalaliCalendar.toPersianDigits(totalServerCount)} کانفیگ تکی"
+                            strings.standaloneCountFmt(totalServerCount)
                         } else {
-                            "${JalaliCalendar.toPersianDigits(totalServerCount)} سرور · $lastUpdated"
+                            strings.serversUpdatedFmt(totalServerCount, lastUpdated)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -651,7 +777,18 @@ private fun SubscriptionCard(
                 }
 
                 if (!subscription.isStandalone) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
+                    IconButton(
+                        onClick = onShareSubQr,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = strings.menuSubQrCode,
+                            tint = SkyCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     FilledTonalButton(
                         onClick = onRefresh,
                         enabled = !isRefreshing,
@@ -667,14 +804,14 @@ private fun SubscriptionCard(
                             CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = "آپدیت...",
+                                text = strings.updatingSubBtn,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 softWrap = false
                             )
                         } else {
                             Text(
-                                text = "آپدیت اشتراک",
+                                text = strings.updateSubBtn,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 softWrap = false
@@ -685,11 +822,11 @@ private fun SubscriptionCard(
 
                 Box {
                     IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "منو", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
-                            text = { Text("تغییر نام دلخواه") },
+                            text = { Text(strings.menuRenameSub) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                             onClick = {
                                 menuExpanded = false
@@ -697,7 +834,7 @@ private fun SubscriptionCard(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text(if (subscription.isStaticIp) "غیرفعال‌سازی IP ثابت" else "فعال‌سازی حفظ IP ثابت") },
+                            text = { Text(if (subscription.isStaticIp) strings.menuDisableStaticIp else strings.menuEnableStaticIp) },
                             leadingIcon = { Icon(Icons.Rounded.Lock, null) },
                             onClick = {
                                 menuExpanded = false
@@ -706,7 +843,15 @@ private fun SubscriptionCard(
                         )
                         if (!subscription.isStandalone) {
                             DropdownMenuItem(
-                                text = { Text("کپی لینک اشتراک") },
+                                text = { Text(strings.menuSubQrCode) },
+                                leadingIcon = { Icon(Icons.Rounded.QrCode2, null, tint = SkyCyan) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onShareSubQr()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(strings.menuCopySubLink) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
                                 onClick = {
                                     menuExpanded = false
@@ -715,7 +860,7 @@ private fun SubscriptionCard(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("حذف اشتراک", color = CoralError) },
+                            text = { Text(strings.menuDeleteSub, color = CoralError) },
                             leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = CoralError) },
                             onClick = {
                                 menuExpanded = false
@@ -726,7 +871,7 @@ private fun SubscriptionCard(
                 }
             }
 
-            // Quota & Shamsi Expiry (Renew lives exclusively in Bot Account / Store section)
+            // Quota & Expiry
             if (!subscription.isStandalone) {
                 Spacer(Modifier.height(10.dp))
                 Surface(
@@ -745,7 +890,7 @@ private fun SubscriptionCard(
                                 text = buildString {
                                     append(remainingDays)
                                     if (subscription.expireTimestampSeconds > 0L) {
-                                        append(" · انقضا ")
+                                        append(" · ${strings.expiryPrefix} ")
                                         append(shamsiExpiry)
                                     }
                                 },
@@ -774,7 +919,7 @@ private fun SubscriptionCard(
                                 Icon(Icons.Rounded.WarningAmber, null, tint = AmberWarn, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = "${subscription.lastError} (سرورهای قبلی حفظ شدند)",
+                                    text = "${subscription.lastError} ${strings.subErrorKeptOldSuffix}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = AmberWarn
                                 )
@@ -789,7 +934,7 @@ private fun SubscriptionCard(
                 Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (servers.isEmpty()) {
                         Text(
-                            text = "سروری مطابق فیلتر فعلی در این اشتراک نیست.",
+                            text = strings.noServersMatchFilter,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 6.dp)
@@ -1008,23 +1153,24 @@ private fun ManualImportDialog(
     onDismiss: () -> Unit,
     onConfirm: (rawText: String, customName: String?) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var linkText by remember { mutableStateOf("") }
     var customName by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("افزودن دستی اشتراک یا کانفیگ") },
+        title = { Text(strings.manualAddTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "لینک اشتراک (https://...) یا کانفیگ VLESS / VMess / Trojan / Hysteria2 / WireGuard / Shadowsocks / SOCKS / Xray JSON را وارد کنید.",
+                    text = strings.manualAddDescText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = linkText,
                     onValueChange = { linkText = it },
-                    label = { Text("لینک اشتراک یا کانفیگ") },
+                    label = { Text(strings.manualAddInputLabel) },
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
@@ -1032,7 +1178,7 @@ private fun ManualImportDialog(
                 OutlinedTextField(
                     value = customName,
                     onValueChange = { customName = it },
-                    label = { Text("نام دلخواه (اختیاری)") },
+                    label = { Text(strings.manualAddNameLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1043,10 +1189,10 @@ private fun ManualImportDialog(
                 onClick = { onConfirm(linkText, customName.takeIf { it.isNotBlank() }) },
                 enabled = linkText.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
-            ) { Text("افزودن") }
+            ) { Text(strings.add) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("انصراف") }
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
 }

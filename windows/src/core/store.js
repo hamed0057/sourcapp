@@ -33,6 +33,8 @@ const DEFAULT_SETTINGS = {
   enableMux: false,
   enableFragment: false,
   staticIpAutoReconnect: false,
+  lanProxyShareEnabled: false,
+  language: 'fa', // 'fa' | 'en' | 'ru'
   launchOnStartup: false,
   minimizeToTray: true,
   testUrl: 'https://www.gstatic.com/generate_204',
@@ -68,7 +70,9 @@ class AppStore {
         dismissedQuotaAlertKeys: Array.isArray(parsed.settings?.dismissedQuotaAlertKeys)
           ? parsed.settings.dismissedQuotaAlertKeys
           : [],
-        ignoredUpdateVersion: String(parsed.settings?.ignoredUpdateVersion || '')
+        ignoredUpdateVersion: String(parsed.settings?.ignoredUpdateVersion || ''),
+        lanProxyShareEnabled: Boolean(parsed.settings?.lanProxyShareEnabled),
+        language: ['fa', 'en', 'ru'].includes(parsed.settings?.language) ? parsed.settings.language : 'fa'
       };
       return {
         subscriptions: Array.isArray(parsed.subscriptions) ? parsed.subscriptions : [],

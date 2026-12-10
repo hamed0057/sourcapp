@@ -18,12 +18,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.sourcvpn.app.data.model.DiagnosticReport
 import com.sourcvpn.app.data.model.DiagnosticStatus
 import com.sourcvpn.app.data.model.DiagnosticStepResult
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
@@ -63,8 +65,11 @@ fun DiagnosticsScreen(
     onBack: () -> Unit,
     onRunDiagnostics: () -> Unit,
     onShareReportImage: () -> Unit,
-    onOpenApnGuide: () -> Unit
+    onOpenApnGuide: () -> Unit,
+    onOpenSpeedTest: () -> Unit = {}
 ) {
+    val strings = LocalAppStrings.current
+
     LaunchedEffect(Unit) {
         if (report.steps.isEmpty() && !report.isRunning) {
             onRunDiagnostics()
@@ -74,10 +79,10 @@ fun DiagnosticsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("چرا وصل نمی‌شم؟", style = MaterialTheme.typography.titleLarge) },
+                title = { Text(strings.diagTitle, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "بازگشت")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -103,25 +108,25 @@ fun DiagnosticsScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "بررسی مرحله‌به‌مرحله به زبان ساده",
+                        text = strings.diagHeaderTitle,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MintEmerald
                     )
                     Text(
-                        text = "اشتراک: ${report.subscriptionName.ifBlank { "—" }}  ·  سرور: ${report.serverName.ifBlank { "—" }}",
+                        text = "${strings.diagSubLabel} ${report.subscriptionName.ifBlank { "—" }}  ·  ${strings.diagServerLabel} ${report.serverName.ifBlank { "—" }}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (report.subscriptionQuotaSummary.isNotBlank()) {
                         Text(
-                            text = "حجم: ${report.subscriptionQuotaSummary}  ·  شبکه: ${report.networkTypeFa}",
+                            text = "${strings.diagVolumeLabel} ${report.subscriptionQuotaSummary}  ·  ${strings.diagNetworkLabel} ${report.networkTypeFa}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (report.exitLocationDisplayFa.isNotBlank()) {
                         Text(
-                            text = "موقعیت خروجی: ${report.exitLocationDisplayFa}",
+                            text = "${strings.diagExitLabel} ${report.exitLocationDisplayFa}",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = SkyCyan
                         )
@@ -129,7 +134,7 @@ fun DiagnosticsScreen(
                 }
             }
 
-            // 4 Separate Diagnostic Steps
+            // 5 Diagnostic Steps
             report.steps.forEach { step ->
                 DiagnosticStepCard(step = step)
             }
@@ -147,7 +152,7 @@ fun DiagnosticsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "نتیجه نهایی عیب‌یابی",
+                            text = strings.diagFinalVerdictTitle,
                             style = MaterialTheme.typography.labelLarge,
                             color = accent
                         )
@@ -178,18 +183,30 @@ fun DiagnosticsScreen(
                     Icon(Icons.Rounded.Share, null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "اشتراک‌گذاری تصویر گزارش عیب‌یابی",
+                        text = strings.diagShareImageBtn,
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
 
-                OutlinedButton(
-                    onClick = onOpenApnGuide,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Rounded.SimCard, null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("آموزش تنظیم APN", style = MaterialTheme.typography.labelMedium)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenApnGuide,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.SimCard, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(strings.apnGuideTitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                    if (!hasFailure) {
+                        OutlinedButton(
+                            onClick = onOpenSpeedTest,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Speed, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(strings.speedTestTitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
                 }
             }
 
@@ -201,7 +218,7 @@ fun DiagnosticsScreen(
             ) {
                 Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (report.isRunning) "در حال بررسی..." else "اجرای مجدد بررسی")
+                Text(if (report.isRunning) strings.diagRunningBtn else strings.diagRerunBtn)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -211,12 +228,13 @@ fun DiagnosticsScreen(
 
 @Composable
 private fun DiagnosticStepCard(step: DiagnosticStepResult) {
+    val strings = LocalAppStrings.current
     val (color, badgeLabel) = when (step.status) {
-        DiagnosticStatus.PASSED -> MintEmerald to "سالم"
-        DiagnosticStatus.WARNING -> AmberWarn to "هشدار"
-        DiagnosticStatus.FAILED -> CoralError to "مشکل"
-        DiagnosticStatus.RUNNING -> SkyCyan to "در حال بررسی"
-        DiagnosticStatus.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant to "در انتظار"
+        DiagnosticStatus.PASSED -> MintEmerald to strings.diagStatusPass
+        DiagnosticStatus.WARNING -> AmberWarn to strings.diagStatusWarn
+        DiagnosticStatus.FAILED -> CoralError to strings.diagStatusFail
+        DiagnosticStatus.RUNNING -> SkyCyan to strings.diagStatusRunning
+        DiagnosticStatus.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant to strings.diagStatusPending
     }
 
     Card(
@@ -267,8 +285,10 @@ private fun DiagnosticStepCard(step: DiagnosticStepResult) {
                     Text(
                         text = step.titleFa,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(Modifier.width(6.dp))
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = color.copy(alpha = 0.14f)
@@ -292,7 +312,7 @@ private fun DiagnosticStepCard(step: DiagnosticStepResult) {
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
                     ) {
                         Text(
-                            text = "پیشنهاد: ${step.tipFa}",
+                            text = "${strings.diagTipPrefix} ${step.tipFa}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)

@@ -1,9 +1,16 @@
 package com.sourcvpn.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,16 +23,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatterySaver
-import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
@@ -37,8 +46,10 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.ToggleOn
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,6 +59,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -70,14 +83,15 @@ import androidx.compose.ui.unit.dp
 import com.sourcvpn.app.BuildConfig
 import com.sourcvpn.app.R
 import com.sourcvpn.app.data.DirectBypassCatalog
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.AppSettings
 import com.sourcvpn.app.data.model.ThemeMode
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.PurpleAccent
 import com.sourcvpn.app.ui.theme.SkyCyan
 import com.sourcvpn.app.util.ApnSettingsLauncher
-import com.sourcvpn.app.util.JalaliCalendar
 import com.sourcvpn.app.vpn.SourcQuickSettingsTileService
 import libv2ray.Libv2ray
 
@@ -86,6 +100,7 @@ fun SettingsScreen(
     settings: AppSettings,
     logs: List<String>,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenLanShare: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSpeedTest: () -> Unit,
     onOpenApnGuide: () -> Unit,
@@ -95,11 +110,19 @@ fun SettingsScreen(
     onCheckForUpdates: () -> Unit = {},
     onShowMessage: (String) -> Unit = {}
 ) {
+    val strings = LocalAppStrings.current
     var showDnsDialog by remember { mutableStateOf(false) }
     var showAdvancedCoreDialog by remember { mutableStateOf(false) }
     var showLogsDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showWidgetPickerDialog by remember { mutableStateOf(false) }
+
+    // Collapsible accordion state — clean, minimal, uncluttered by default!
+    var expandedSection by remember { mutableStateOf<String?>(null) }
+
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
 
     val context = LocalContext.current
     val ignoringBatteryOpt = remember { ApnSettingsLauncher.isIgnoringBatteryOptimizations(context) }
@@ -116,9 +139,9 @@ fun SettingsScreen(
     val directCustomActive = settings.customDirectDomains.orEmpty().size
     val advancedSummary = buildString {
         append("Fragment: ")
-        append(if (settings.enableFragment) "روشن" else "خاموش")
+        append(if (settings.enableFragment) strings.onLabel else strings.offLabel)
         append("  ·  Mux: ")
-        append(if (settings.enableMux) "روشن" else "خاموش")
+        append(if (settings.enableMux) strings.onLabel else strings.offLabel)
     }
 
     Column(
@@ -126,25 +149,42 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text(
-            text = "تنظیمات",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = strings.settingsTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = strings.settingsSubtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-        // Section 1: Connection & Traffic Routing
-        SettingsSectionCard(title = "اتصال و مسیریابی") {
+        Spacer(Modifier.height(2.dp))
+
+        // 1. Connection & Traffic Routing
+        CollapsibleSettingsSection(
+            icon = Icons.Rounded.Hub,
+            iconTint = MintEmerald,
+            title = strings.catConnectionTitle,
+            subtitle = strings.catConnectionSub,
+            badgeText = null,
+            expanded = expandedSection == "connection",
+            onToggle = { toggleSection("connection") }
+        ) {
             SettingsNavRow(
                 icon = Icons.Rounded.Apps,
                 iconTint = PurpleAccent,
-                title = "انتخاب برنامه‌ها (Per-App VPN)",
+                title = strings.perAppTitle,
                 subtitle = if (settings.perAppVpnEnabled && settings.selectedAppPackages.isNotEmpty()) {
-                    val mode = if (settings.perAppOnlySelectedUseVpn) "فقط برنامه‌های انتخابی" else "به‌جز برنامه‌های انتخابی"
-                    "فعال · $mode (${JalaliCalendar.toPersianDigits(settings.selectedAppPackages.size)} برنامه)"
+                    val mode = if (settings.perAppOnlySelectedUseVpn) strings.perAppOnlySelected else strings.perAppExcludeSelected
+                    "${strings.activeLabel} · $mode (${strings.formatDigits(settings.selectedAppPackages.size)})"
                 } else {
-                    "تعیین برنامه‌هایی که از تونل VPN عبور کنند"
+                    strings.perAppSubOff
                 },
                 onClick = onOpenPerAppVpn
             )
@@ -152,12 +192,11 @@ fun SettingsScreen(
             SettingsSwitchNavRow(
                 icon = Icons.Rounded.Language,
                 iconTint = MintEmerald,
-                title = "عبور مستقیم سایت‌ها و بانک‌ها",
+                title = strings.directBypassTitle,
                 subtitle = if (settings.bypassIranDomains) {
-                    val customPart = if (directCustomActive > 0) " و ${JalaliCalendar.toPersianDigits(directCustomActive)} سایت شخصی" else ""
-                    "${JalaliCalendar.toPersianDigits(directPresetsActive)} مورد معروف$customPart · برای مدیریت ضربه بزنید"
+                    "${strings.activeLabel} · ${strings.formatDigits(directPresetsActive + directCustomActive)}"
                 } else {
-                    "غیرفعال · برای انتخاب و افزودن سایت ضربه بزنید"
+                    strings.directBypassSubOff
                 },
                 checked = settings.bypassIranDomains,
                 onCheckedChange = { enabled ->
@@ -169,8 +208,8 @@ fun SettingsScreen(
             SettingsSwitchRow(
                 icon = Icons.Rounded.Router,
                 iconTint = SkyCyan,
-                title = "عبور مستقیم شبکه محلی (LAN)",
-                subtitle = "دسترسی مستقیم به مودم و دستگاه‌های شبکه داخلی",
+                title = strings.bypassLanTitle,
+                subtitle = strings.bypassLanSub,
                 checked = settings.bypassLan,
                 onCheckedChange = { enabled ->
                     onUpdateSettings { it.copy(bypassLan = enabled) }
@@ -180,8 +219,8 @@ fun SettingsScreen(
             SettingsSwitchRow(
                 icon = Icons.Rounded.Lock,
                 iconTint = SkyCyan,
-                title = "حفظ IP ثابت (موقعیت کشور و شهر)",
-                subtitle = "پیش‌فرض خاموش؛ در صورت روشن بودن، هنگام قطعی به همان سرور متصل می‌شود",
+                title = strings.staticIpReconnectTitle,
+                subtitle = strings.staticIpReconnectSub,
                 checked = settings.staticIpAutoReconnect,
                 onCheckedChange = { enabled ->
                     onUpdateSettings { it.copy(staticIpAutoReconnect = enabled) }
@@ -189,39 +228,67 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsNavRow(
-                icon = Icons.Rounded.ToggleOn,
-                iconTint = MintEmerald,
-                title = "افزودن دکمه به نوار وضعیت گوشی",
-                subtitle = "قطع و وصل سریع SourcVPN از منوی بالای گوشی (Quick Settings)",
-                onClick = {
-                    SourcQuickSettingsTileService.requestPinQuickSettingsTile(context, onShowMessage)
-                }
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsNavRow(
-                icon = Icons.Rounded.Widgets,
-                iconTint = SkyCyan,
-                title = "افزودن ویجت به صفحه اصلی گوشی (۴ مدل)",
-                subtitle = "انتخاب از بین نوار کلاسیک، دکمه دایره‌ای، داشبورد کامل و کپسول شیشه‌ای",
-                onClick = { showWidgetPickerDialog = true }
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingsNavRow(
                 icon = Icons.Rounded.Dns,
                 iconTint = MintEmerald,
-                title = "تنظیمات DNS",
+                title = strings.dnsTitle,
                 subtitle = "${settings.primaryDns}  /  ${settings.secondaryDns}",
                 onClick = { showDnsDialog = true }
             )
         }
 
-        // Section 2: Subscriptions & Core Engine
-        SettingsSectionCard(title = "اشتراک و هسته Xray") {
+        // 2. VPN Sharing (Hotspot/Wi-Fi) & Quick Access
+        CollapsibleSettingsSection(
+            icon = Icons.Rounded.WifiTethering,
+            iconTint = SkyCyan,
+            title = strings.catShareQuickTitle,
+            subtitle = strings.catShareQuickSub,
+            badgeText = if (settings.lanProxyShareEnabled) strings.onLabel else null,
+            badgeColor = MintEmerald,
+            expanded = expandedSection == "share",
+            onToggle = { toggleSection("share") }
+        ) {
+            SettingsNavRow(
+                icon = Icons.Rounded.WifiTethering,
+                iconTint = if (settings.lanProxyShareEnabled) MintEmerald else SkyCyan,
+                title = strings.lanShareTitle,
+                subtitle = if (settings.lanProxyShareEnabled) strings.lanShareSubOn else strings.lanShareSubOff,
+                onClick = onOpenLanShare
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsNavRow(
+                icon = Icons.Rounded.Widgets,
+                iconTint = SkyCyan,
+                title = strings.widgetsTitle,
+                subtitle = strings.widgetsSub,
+                onClick = { showWidgetPickerDialog = true }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SettingsNavRow(
+                icon = Icons.Rounded.ToggleOn,
+                iconTint = MintEmerald,
+                title = strings.qsTileTitle,
+                subtitle = strings.qsTileSub,
+                onClick = {
+                    SourcQuickSettingsTileService.requestPinQuickSettingsTile(context, onShowMessage)
+                }
+            )
+        }
+
+        // 3. Subscriptions & Xray Core
+        CollapsibleSettingsSection(
+            icon = Icons.Rounded.Sync,
+            iconTint = AmberWarn,
+            title = strings.catSubCoreTitle,
+            subtitle = strings.catSubCoreSub,
+            badgeText = null,
+            expanded = expandedSection == "core",
+            onToggle = { toggleSection("core") }
+        ) {
             SettingsSwitchRow(
                 icon = Icons.Rounded.Sync,
                 iconTint = MintEmerald,
-                title = "به‌روزرسانی خودکار اشتراک‌ها",
-                subtitle = "در صورت خطا، سرورهای قبلی شما کاملاً حفظ می‌شوند",
+                title = strings.autoUpdateTitle,
+                subtitle = strings.autoUpdateSub,
                 checked = settings.autoUpdateEnabled,
                 onCheckedChange = { enabled ->
                     onUpdateSettings { it.copy(autoUpdateEnabled = enabled) }
@@ -237,7 +304,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "بازه به‌روزرسانی:",
+                        text = strings.autoUpdateInterval,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -249,7 +316,7 @@ fun SettingsScreen(
                             onClick = { onUpdateSettings { it.copy(autoUpdateIntervalHours = hours) } },
                             label = {
                                 Text(
-                                    text = "${JalaliCalendar.toPersianDigits(hours)} ساعت",
+                                    text = "${strings.formatDigits(hours)} ${strings.hoursUnit}",
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     softWrap = false
@@ -263,54 +330,101 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = Icons.Rounded.Tune,
                 iconTint = AmberWarn,
-                title = "تنظیمات پیشرفته هسته (Fragment / Mux)",
+                title = strings.advancedCoreTitle,
                 subtitle = advancedSummary,
                 onClick = { showAdvancedCoreDialog = true }
             )
         }
 
-        // Section 3: Tools & Diagnostics (moved cleanly off Home Screen)
-        SettingsSectionCard(title = "ابزارها و عیب‌یابی") {
+        // 4. Tools & Diagnostics
+        CollapsibleSettingsSection(
+            icon = Icons.Rounded.Build,
+            iconTint = PurpleAccent,
+            title = strings.catToolsTitle,
+            subtitle = strings.catToolsSub,
+            badgeText = null,
+            expanded = expandedSection == "tools",
+            onToggle = { toggleSection("tools") }
+        ) {
             SettingsNavRow(
                 icon = Icons.Rounded.Speed,
                 iconTint = SkyCyan,
-                title = "تست سرعت (Speed Test)",
-                subtitle = "اندازه‌گیری پینگ، جیتر، سرعت دانلود و آپلود",
+                title = strings.speedTestTitle,
+                subtitle = strings.speedTestSub,
                 onClick = onOpenSpeedTest
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsNavRow(
                 icon = Icons.AutoMirrored.Rounded.HelpOutline,
                 iconTint = AmberWarn,
-                title = "چرا وصل نمی‌شم؟ (عیب‌یابی)",
-                subtitle = "بررسی گام‌به‌گام اینترنت، دسترسی سرور و عبور ترافیک",
+                title = strings.diagnosticsTitle,
+                subtitle = strings.diagnosticsSub,
                 onClick = onOpenDiagnostics
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsNavRow(
                 icon = Icons.Rounded.SimCard,
                 iconTint = MintEmerald,
-                title = "آموزش تنظیم APN موبایل",
-                subtitle = "راهنمای تنظیمات شبکه برای سامسونگ، شیائومی و اپراتورها",
+                title = strings.apnGuideTitle,
+                subtitle = strings.apnGuideSub,
                 onClick = onOpenApnGuide
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsNavRow(
                 icon = Icons.Rounded.Terminal,
                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                title = "گزارش فنی هسته (Logs)",
-                subtitle = "مشاهده و پاک‌سازی لاگ‌های اتصال Xray",
+                title = strings.logsTitle,
+                subtitle = strings.logsSub,
                 onClick = { showLogsDialog = true }
             )
         }
 
-        // Section 4: Appearance, Battery & Privacy
-        SettingsSectionCard(title = "ظاهر، باتری و حریم خصوصی") {
+        // 5. Language, Appearance & Privacy
+        CollapsibleSettingsSection(
+            icon = Icons.Rounded.Translate,
+            iconTint = MintEmerald,
+            title = strings.catAppearanceTitle,
+            subtitle = strings.catAppearanceSub,
+            badgeText = settings.language.nativeName,
+            badgeColor = SkyCyan,
+            expanded = expandedSection == "appearance",
+            onToggle = { toggleSection("appearance") }
+        ) {
+            // Language Selector (FA / EN / RU)
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Translate, null, tint = SkyCyan, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(strings.languageLabel, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = settings.language == lang,
+                            onClick = { onUpdateSettings { it.copy(language = lang) } },
+                            label = {
+                                Text(
+                                    text = lang.nativeName,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            // Theme Selector
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Palette, null, tint = PurpleAccent, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("تم برنامه", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    Text(strings.themeLabel, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -318,7 +432,7 @@ fun SettingsScreen(
                         FilterChip(
                             selected = settings.themeMode == mode,
                             onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                            label = { Text(mode.labelFa, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(strings.themeLabelFor(mode), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
                 }
@@ -327,20 +441,16 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = Icons.Rounded.BatterySaver,
                 iconTint = MintEmerald,
-                title = "بهینه‌سازی باتری و پایداری پس‌زمینه",
-                subtitle = if (ignoringBatteryOpt) {
-                    "مصرف بهینه و پایداری پس‌زمینه فعال است"
-                } else {
-                    "برای جلوگیری از قطع شدن در پس‌زمینه ضربه بزنید"
-                },
+                title = strings.batteryTitle,
+                subtitle = if (ignoringBatteryOpt) strings.batterySubOn else strings.batterySubOff,
                 onClick = { ApnSettingsLauncher.openBatteryOptimizationSettings(context) }
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SettingsNavRow(
                 icon = Icons.Rounded.PrivacyTip,
                 iconTint = SkyCyan,
-                title = "حریم خصوصی و نحوه عملکرد VPN",
-                subtitle = "سیاست عدم ثبت لاگ (No-Logs) و اطلاعات نسخه برنامه",
+                title = strings.privacyTitle,
+                subtitle = strings.privacySub,
                 onClick = { showPrivacyDialog = true }
             )
             if (BuildConfig.ENABLE_GITHUB_UPDATER) {
@@ -348,8 +458,8 @@ fun SettingsScreen(
                 SettingsNavRow(
                     icon = Icons.Rounded.SystemUpdate,
                     iconTint = MintEmerald,
-                    title = "بررسی نسخه جدید (گیت‌هاب)",
-                    subtitle = "بررسی انتشار نسخه جدید SourcVPN در GitHub Releases",
+                    title = strings.checkUpdatesTitle,
+                    subtitle = strings.checkUpdatesSub,
                     onClick = onCheckForUpdates
                 )
             }
@@ -359,7 +469,7 @@ fun SettingsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -385,14 +495,14 @@ fun SettingsScreen(
     if (showWidgetPickerDialog) {
         AlertDialog(
             onDismissRequest = { showWidgetPickerDialog = false },
-            title = { Text("انتخاب سبک ویجت صفحه اصلی") },
+            title = { Text(strings.widgetPickerTitle) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "یکی از ۴ مدل ویجت SourcVPN را انتخاب کنید تا روی صفحه اصلی گوشی اضافه شود:",
+                        text = strings.widgetPickerDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -452,7 +562,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showWidgetPickerDialog = false }) { Text("بستن") }
+                TextButton(onClick = { showWidgetPickerDialog = false }) { Text(strings.close) }
             }
         )
     }
@@ -462,7 +572,7 @@ fun SettingsScreen(
         var secondary by remember { mutableStateOf(settings.secondaryDns) }
         AlertDialog(
             onDismissRequest = { showDnsDialog = false },
-            title = { Text("تنظیمات DNS") },
+            title = { Text(strings.dnsTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -485,14 +595,14 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = primary,
                         onValueChange = { primary = it.trim() },
-                        label = { Text("DNS اول") },
+                        label = { Text(strings.dnsPrimaryLabel) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = secondary,
                         onValueChange = { secondary = it.trim() },
-                        label = { Text("DNS دوم") },
+                        label = { Text(strings.dnsSecondaryLabel) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -507,10 +617,10 @@ fun SettingsScreen(
                         )
                     }
                     showDnsDialog = false
-                }) { Text("ذخیره") }
+                }) { Text(strings.save) }
             },
             dismissButton = {
-                TextButton(onClick = { showDnsDialog = false }) { Text("انصراف") }
+                TextButton(onClick = { showDnsDialog = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -518,7 +628,7 @@ fun SettingsScreen(
     if (showAdvancedCoreDialog) {
         AlertDialog(
             onDismissRequest = { showAdvancedCoreDialog = false },
-            title = { Text("تنظیمات پیشرفته هسته Xray") },
+            title = { Text(strings.advancedCoreDialogTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
@@ -527,9 +637,9 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("فعال‌سازی Fragment (TLS)", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            Text(strings.fragmentTitle, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                             Text(
-                                text = "تکه‌تکه کردن بسته اولیه TLS (برای کانفیگ‌های غیر REALITY)",
+                                text = strings.fragmentDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -547,9 +657,9 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("چندمسیره‌سازی Mux", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            Text(strings.muxTitle, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                             Text(
-                                text = "کاهش تعداد کانکشن‌های هم‌زمان (برای REALITY Vision غیرفعال می‌ماند)",
+                                text = strings.muxDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -563,7 +673,7 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAdvancedCoreDialog = false }) { Text("بستن") }
+                TextButton(onClick = { showAdvancedCoreDialog = false }) { Text(strings.close) }
             }
         )
     }
@@ -571,37 +681,25 @@ fun SettingsScreen(
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            title = { Text("حریم خصوصی و نحوه عملکرد VPN") },
+            title = { Text(strings.privacyTitle) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Text(text = strings.privacyBullet1, style = MaterialTheme.typography.bodySmall)
+                    Text(text = strings.privacyBullet2, style = MaterialTheme.typography.bodySmall)
+                    Text(text = strings.privacyBullet3, style = MaterialTheme.typography.bodySmall)
+                    Text(text = strings.privacyBullet4, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        text = "• سرویس VpnService اندروید صرفاً برای ایجاد تونل رمزنگاری‌شده به سروری استفاده می‌شود که خود شما در برنامه وارد کرده‌اید.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "• هیچ اطلاعات شخصی، تاریخچه مرور، درخواست DNS یا لیست برنامه‌های گوشی شما جمع‌آوری یا به هیچ سروری ارسال نمی‌شود.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "• تمام کانفیگ‌ها و تنظیمات مسیریابی (از جمله سایت‌های عبور مستقیم و Per-App VPN) فقط به‌صورت محلی در حافظه خصوصی دستگاه شما ذخیره می‌شوند.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "• دوربین فقط در صورت کلیک روی «اسکن QR» برای خواندن کد اشتراک به‌صورت آفلاین استفاده می‌شود.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        text = "نسخه برنامه: ${BuildConfig.VERSION_NAME} (کد ${JalaliCalendar.toPersianDigits(BuildConfig.VERSION_CODE)}) · $xrayVersion",
+                        text = "SourcVPN ${BuildConfig.VERSION_NAME} (${strings.formatDigits(BuildConfig.VERSION_CODE)}) · $xrayVersion",
                         style = MaterialTheme.typography.labelSmall,
                         color = SkyCyan
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) { Text("متوجه شدم") }
+                TextButton(onClick = { showPrivacyDialog = false }) { Text(strings.understood) }
             }
         )
     }
@@ -609,7 +707,7 @@ fun SettingsScreen(
     if (showLogsDialog) {
         AlertDialog(
             onDismissRequest = { showLogsDialog = false },
-            title = { Text("لاگ‌های هسته Xray") },
+            title = { Text(strings.logsDialogTitle) },
             text = {
                 Box(
                     modifier = Modifier
@@ -621,42 +719,118 @@ fun SettingsScreen(
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = if (logs.isEmpty()) "هنوز لاگی ثبت نشده است." else logs.joinToString("\n"),
+                        text = if (logs.isEmpty()) strings.logsEmpty else logs.joinToString("\n"),
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLogsDialog = false }) { Text("بستن") }
+                TextButton(onClick = { showLogsDialog = false }) { Text(strings.close) }
             },
             dismissButton = {
-                TextButton(onClick = onClearLogs) { Text("پاک‌کردن") }
+                TextButton(onClick = onClearLogs) { Text(strings.clearLogs) }
             }
         )
     }
 }
 
 @Composable
-private fun SettingsSectionCard(
+private fun CollapsibleSettingsSection(
+    icon: ImageVector,
+    iconTint: Color,
     title: String,
+    subtitle: String,
+    badgeText: String?,
+    badgeColor: Color = MintEmerald,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 4.dp)
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "accordionArrow"
+    )
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (expanded) 1.2.dp else 1.dp,
+            color = if (expanded) iconTint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                content()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggle() }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(iconTint.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (!badgeText.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = badgeColor.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = badgeColor,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = if (expanded) iconTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .rotate(arrowRotation)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    content()
+                }
             }
         }
     }
@@ -700,7 +874,7 @@ private fun SettingsNavRow(
             )
         }
         Icon(
-            imageVector = Icons.Rounded.ChevronLeft,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -793,7 +967,7 @@ private fun SettingsSwitchNavRow(
         Switch(checked = checked, onCheckedChange = onCheckedChange)
         Spacer(Modifier.width(2.dp))
         Icon(
-            imageVector = Icons.Rounded.ChevronLeft,
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

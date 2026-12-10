@@ -80,6 +80,11 @@ body {
   user-select: none;
 }
 
+html[lang='en'] body,
+html[lang='ru'] body {
+  font-family: 'Segoe UI', system-ui, -apple-system, 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+}
+
 input, textarea, select, button {
   font-family: inherit;
 }
@@ -1441,6 +1446,163 @@ html[data-theme='light'] .ambient-glow {
   font-size: 13px;
   line-height: 1.75;
   color: var(--muted);
+}
+
+/* Collapsible Settings Accordions (v3.6.0) */
+.settings-accordion {
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.18s;
+}
+.settings-accordion[open] {
+  border-color: color-mix(in srgb, var(--emerald) 55%, var(--outline));
+}
+.accordion-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 15px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: background 0.15s;
+}
+.accordion-summary::-webkit-details-marker {
+  display: none;
+}
+.accordion-summary:hover {
+  background: color-mix(in srgb, var(--surface-elev) 55%, transparent);
+}
+.acc-head-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.acc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.acc-head-info strong {
+  font-size: 14.5px;
+  color: var(--text);
+}
+.acc-chevron {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  transition: transform 0.2s ease, color 0.2s;
+  flex-shrink: 0;
+}
+.settings-accordion[open] .acc-chevron {
+  transform: rotate(180deg);
+  color: var(--emerald);
+}
+.accordion-body {
+  padding: 6px 18px 16px;
+  border-top: 1px solid var(--outline-soft);
+}
+
+/* LAN / Hotspot Share Panel inside Settings */
+.lan-share-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0 10px;
+}
+.lan-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.lan-ip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lan-ip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-elev);
+  border: 1px solid var(--outline-soft);
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+.lan-ip-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lan-ip-addr {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--emerald);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.lan-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+.lan-guide-card {
+  background: var(--surface-elev);
+  border: 1px solid var(--outline-soft);
+  border-radius: 12px;
+  padding: 11px 14px;
+}
+.lan-guide-card h4 {
+  margin: 0 0 7px;
+  font-size: 13.5px;
+  color: var(--cyan);
+}
+.lan-guide-card ol {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.65;
+}
+
+/* Speed Test Quality Rating Box */
+.speed-quality-box {
+  margin: 8px 0 6px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid var(--outline);
+}
+.speed-quality-box.EXCELLENT {
+  background: rgba(0, 229, 176, 0.14);
+  border-color: rgba(0, 229, 176, 0.45);
+  color: var(--emerald);
+}
+.speed-quality-box.GOOD {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: var(--cyan);
+}
+.speed-quality-box.FAIR {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--amber);
+}
+.speed-quality-box.WEAK {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--coral);
 }
 
 @media (max-width: 599px) {

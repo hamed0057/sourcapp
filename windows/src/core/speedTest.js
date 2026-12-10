@@ -6,6 +6,21 @@ const tls = require('tls');
 const { LOCAL_HTTP_PORT } = require('./xrayConfigBuilder');
 const { resolveExitLocation } = require('./xrayManager');
 
+const PING_TARGETS = [
+  { host: 'speed.cloudflare.com', path: '/__down?bytes=0' },
+  { host: 'cp.cloudflare.com', path: '/generate_204' },
+  { host: 'www.gstatic.com', path: '/generate_204' }
+];
+
+function evaluateQualityRating(downloadMbps, pingMs, jitterMs) {
+  const ping = pingMs != null ? pingMs : 999;
+  const jitter = jitterMs != null ? jitterMs : 999;
+  if (downloadMbps >= 25 && ping <= 250 && jitter <= 60) return 'EXCELLENT';
+  if (downloadMbps >= 10 && ping <= 450) return 'GOOD';
+  if (downloadMbps >= 3) return 'FAIR';
+  return 'WEAK';
+}
+
 class SpeedTestRunner {
   constructor() {
     this.cancelled = false;
@@ -54,19 +69,60 @@ class SpeedTestRunner {
     });
   }
 
-  async run(viaVpn, serverLabel, onUpdate) {
+  async measureSinglePing(target, viaVpn, tag) {
+    const start = Date.now();
+    try {
+      const sock = await this.createTunnelSocket(target.host, 443, viaVpn);
+      const sep = target.path.includes('?') ? '&' : '?';
+      const ms = await new Promise((resolve, reject) => {
+        const req = https.request(
+          {
+            createConnection: () => sock,
+            hostname: target.host,
+            path: `${target.path}${sep}r=${Date.now()}_${tag}`,
+            method: 'GET',
+            headers: { Host: target.host, 'Cache-Control': 'no-cache' },
+            timeout: 8000
+          },
+          (res) => {
+            res.resume();
+            res.on('end', () => {
+              if (res.statusCode >= 200 && res.statusCode < 400) {
+                resolve(Math.max(1, Date.now() - start));
+              } else {
+                resolve(null);
+              }
+            });
+          }
+        );
+        this.activeReq = req;
+        req.on('error', reject);
+        req.on('timeout', () => req.destroy(new Error('timeout')));
+        req.end();
+      });
+      return ms;
+    } catch {
+      return null;
+    }
+  }
+
+  async run(viaVpn, serverLabel, onUpdate, lang = 'fa') {
     this.cancelled = false;
+    const directLabel =
+      lang === 'en' ? 'Direct Windows Internet' : lang === 'ru' ? 'Прямой интернет Windows' : 'اینترنت مستقیم ویندوز';
+
     let state = {
       phase: 'PING',
       viaVpn,
-      serverLabel: viaVpn ? serverLabel : 'اینترنت مستقیم ویندوز',
+      serverLabel: viaVpn ? serverLabel : directLabel,
       pingMs: null,
       jitterMs: null,
       downloadMbps: 0,
       uploadMbps: 0,
       currentGaugeMbps: 0,
-      progress: 0.05,
+      progress: 0.04,
       exitLocationDisplayFa: '',
+      qualityRatingKey: '',
       errorMessageFa: null
     };
     onUpdate(state);
@@ -74,44 +130,27 @@ class SpeedTestRunner {
     try {
       const loc = await resolveExitLocation(viaVpn, LOCAL_HTTP_PORT);
       if (this.cancelled) return;
-      state = { ...state, exitLocationDisplayFa: loc?.displayFa || '' };
+      state = { ...state, exitLocationDisplayFa: loc?.displayFa || '', progress: 0.08 };
       onUpdate(state);
 
-      // 1. Ping (5 samples)
+      // Warmup probe (discarded so initial TLS handshake does not skew Jitter!)
+      let activeTarget = PING_TARGETS[0];
+      for (const candidate of PING_TARGETS) {
+        if (this.cancelled) return;
+        const warm = await this.measureSinglePing(candidate, viaVpn, 'warm');
+        if (warm != null) {
+          activeTarget = candidate;
+          break;
+        }
+      }
+
+      // 1. Clean Ping & Jitter (5 warm samples)
       const pings = [];
       for (let i = 1; i <= 5; i++) {
         if (this.cancelled) return;
-        const start = Date.now();
-        try {
-          const sock = await this.createTunnelSocket('speed.cloudflare.com', 443, viaVpn);
-          await new Promise((resolve, reject) => {
-            const req = https.request(
-              {
-                createConnection: () => sock,
-                hostname: 'speed.cloudflare.com',
-                path: `/__down?bytes=0&r=${Date.now()}_${i}`,
-                method: 'GET',
-                headers: { Host: 'speed.cloudflare.com', 'Cache-Control': 'no-cache' },
-                timeout: 8000
-              },
-              (res) => {
-                res.resume();
-                res.on('end', () => {
-                  if (res.statusCode >= 200 && res.statusCode < 400) {
-                    pings.push(Math.max(1, Date.now() - start));
-                  }
-                  resolve();
-                });
-              }
-            );
-            this.activeReq = req;
-            req.on('error', reject);
-            req.on('timeout', () => req.destroy(new Error('timeout')));
-            req.end();
-          });
-        } catch {
-          // continue remaining samples
-        }
+        const ms = await this.measureSinglePing(activeTarget, viaVpn, i);
+        if (ms != null) pings.push(ms);
+
         const best = pings.length ? Math.min(...pings) : null;
         let jitter = 0;
         if (pings.length >= 2) {
@@ -119,38 +158,46 @@ class SpeedTestRunner {
           for (let j = 1; j < pings.length; j++) sum += Math.abs(pings[j] - pings[j - 1]);
           jitter = Math.round(sum / (pings.length - 1));
         }
-        state = { ...state, pingMs: best, jitterMs: jitter, progress: 0.05 + (i / 5) * 0.15 };
+        state = { ...state, pingMs: best, jitterMs: jitter, progress: 0.08 + (i / 5) * 0.14 };
         onUpdate(state);
       }
 
       if (pings.length === 0) {
-        onUpdate({
-          ...state,
-          phase: 'ERROR',
-          errorMessageFa: viaVpn
-            ? 'عدم پاسخ از سرور تست سرعت از طریق VPN. بخش عیب‌یابی را بررسی کنید.'
-            : 'اتصال به سرور تست سرعت ناموفق بود.'
-        });
+        const errMsg =
+          lang === 'en'
+            ? viaVpn
+              ? 'No response from speed test server via VPN. Run Diagnostics first.'
+              : 'Could not reach speed test server.'
+            : lang === 'ru'
+              ? viaVpn
+                ? 'Сервер теста скорости не отвечает через VPN. Запустите диагностику.'
+                : 'Не удалось подключиться к серверу теста.'
+              : viaVpn
+                ? 'عدم پاسخ از سرور تست سرعت از طریق VPN. بخش عیب‌یابی را بررسی کنید.'
+                : 'اتصال به سرور تست سرعت ناموفق بود.';
+        onUpdate({ ...state, phase: 'ERROR', errorMessageFa: errMsg });
         return;
       }
 
       // 2. Download (10 MB / max 8s)
-      state = { ...state, phase: 'DOWNLOAD', currentGaugeMbps: 0, progress: 0.22 };
+      state = { ...state, phase: 'DOWNLOAD', currentGaugeMbps: 0, progress: 0.24 };
       onUpdate(state);
       const downMbps = await this.measureDownload(viaVpn, (mbps, frac) => {
-        state = { ...state, downloadMbps: mbps, currentGaugeMbps: mbps, progress: 0.22 + frac * 0.43 };
+        state = { ...state, downloadMbps: mbps, currentGaugeMbps: mbps, progress: 0.24 + frac * 0.42 };
         onUpdate(state);
       });
       if (this.cancelled) return;
 
       // 3. Upload (3 MB)
-      state = { ...state, downloadMbps: downMbps, phase: 'UPLOAD', currentGaugeMbps: 0, progress: 0.66 };
+      state = { ...state, downloadMbps: downMbps, phase: 'UPLOAD', currentGaugeMbps: 0, progress: 0.67 };
       onUpdate(state);
       const upMbps = await this.measureUpload(viaVpn, (mbps, frac) => {
-        state = { ...state, uploadMbps: mbps, currentGaugeMbps: mbps, progress: 0.66 + frac * 0.32 };
+        state = { ...state, uploadMbps: mbps, currentGaugeMbps: mbps, progress: 0.67 + frac * 0.31 };
         onUpdate(state);
       });
       if (this.cancelled) return;
+
+      const qualityRatingKey = evaluateQualityRating(downMbps, state.pingMs, state.jitterMs);
 
       onUpdate({
         ...state,
@@ -158,14 +205,17 @@ class SpeedTestRunner {
         downloadMbps: downMbps,
         uploadMbps: upMbps,
         currentGaugeMbps: downMbps,
+        qualityRatingKey,
         progress: 1
       });
     } catch (e) {
       if (!this.cancelled) {
+        const prefix =
+          lang === 'en' ? 'Speed test interrupted: ' : lang === 'ru' ? 'Тест скорости прерван: ' : 'تست سرعت متوقف شد: ';
         onUpdate({
           ...state,
           phase: 'ERROR',
-          errorMessageFa: `تست سرعت متوقف شد: ${e.message || 'خطای شبکه'}`
+          errorMessageFa: `${prefix}${e.message || 'Network error'}`
         });
       }
     } finally {
@@ -289,4 +339,4 @@ class SpeedTestRunner {
   }
 }
 
-module.exports = { SpeedTestRunner };
+module.exports = { SpeedTestRunner, evaluateQualityRating };

@@ -54,12 +54,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.scanner.PortraitCaptureActivity
 import com.sourcvpn.app.ui.screens.ApnGuideScreen
 import com.sourcvpn.app.ui.screens.ConfigEditorScreen
 import com.sourcvpn.app.ui.screens.DiagnosticsScreen
 import com.sourcvpn.app.ui.screens.DirectDomainsScreen
 import com.sourcvpn.app.ui.screens.HomeScreen
+import com.sourcvpn.app.ui.screens.LanShareScreen
 import com.sourcvpn.app.ui.screens.PerAppVpnScreen
 import com.sourcvpn.app.ui.screens.SettingsScreen
 import com.sourcvpn.app.ui.screens.SpeedTestScreen
@@ -79,6 +81,7 @@ private enum class BottomTab(val route: String, val labelFa: String, val icon: I
 }
 
 private object ExtraRoutes {
+    const val LAN_SHARE = "lan_share"
     const val DIAGNOSTICS = "diagnostics"
     const val SPEED_TEST = "speed_test"
     const val APN_GUIDE = "apn_guide"
@@ -99,7 +102,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            SourcVpnTheme(themeMode = uiState.persisted.settings.themeMode) {
+            SourcVpnTheme(
+                themeMode = uiState.persisted.settings.themeMode,
+                language = uiState.persisted.settings.language
+            ) {
                 SourcVpnAppRoot(
                     viewModel = viewModel,
                     pendingTileConnect = pendingTileConnectRequest.value,
@@ -138,6 +144,7 @@ private fun SourcVpnAppRoot(
     pendingTileConnect: Boolean,
     onConsumeTileConnect: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
@@ -190,7 +197,7 @@ private fun SourcVpnAppRoot(
             viewModel.startVpnConnection()
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar("برای اتصال، تایید دسترسی VPN سیستم‌عامل ضروری است.")
+                snackbarHostState.showSnackbar(strings.vpnPermRequired)
             }
         }
     }
@@ -206,7 +213,7 @@ private fun SourcVpnAppRoot(
 
     fun requestVpnConnect() {
         if (uiState.selectedServer == null) {
-            scope.launch { snackbarHostState.showSnackbar("ابتدا یک اشتراک یا کانفیگ اضافه کنید.") }
+            scope.launch { snackbarHostState.showSnackbar(strings.addServerFirst) }
             return
         }
         // Google Play VpnService Policy: prominent first-time disclosure before VpnService.prepare()
@@ -237,7 +244,7 @@ private fun SourcVpnAppRoot(
     fun launchQrScanner() {
         val options = ScanOptions().apply {
             setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            setPrompt("کد QR اشتراک یا کانفیگ را داخل کادر قرار دهید")
+            setPrompt(strings.qrPrompt)
             setCameraId(0)
             setBeepEnabled(false)
             setOrientationLocked(true)
@@ -254,7 +261,7 @@ private fun SourcVpnAppRoot(
         } else ""
         if (text.isBlank()) {
             scope.launch {
-                snackbarHostState.showSnackbar("کلیپ‌بورد خالی است. ابتدا لینک اشتراک یا کانفیگ را کپی کنید.")
+                snackbarHostState.showSnackbar(strings.clipboardEmpty)
             }
         } else {
             viewModel.importFromText(text)
@@ -275,6 +282,11 @@ private fun SourcVpnAppRoot(
                 ) {
                     BottomTab.entries.forEach { tab ->
                         val selected = currentRoute == tab.route
+                        val tabLabel = when (tab) {
+                            BottomTab.HOME -> strings.navHome
+                            BottomTab.SUBSCRIPTIONS -> strings.navSubscriptions
+                            BottomTab.SETTINGS -> strings.navSettings
+                        }
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
@@ -286,8 +298,8 @@ private fun SourcVpnAppRoot(
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(tab.icon, contentDescription = tab.labelFa) },
-                            label = { Text(tab.labelFa, style = MaterialTheme.typography.labelMedium) },
+                            icon = { Icon(tab.icon, contentDescription = tabLabel) },
+                            label = { Text(tabLabel, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MintEmerald,
                                 selectedTextColor = MintEmerald,
@@ -357,6 +369,7 @@ private fun SourcVpnAppRoot(
                     settings = uiState.persisted.settings,
                     logs = logs,
                     onUpdateSettings = { viewModel.updateSettings(it) },
+                    onOpenLanShare = { navController.navigate(ExtraRoutes.LAN_SHARE) },
                     onOpenDiagnostics = { navController.navigate(ExtraRoutes.DIAGNOSTICS) },
                     onOpenSpeedTest = { navController.navigate(ExtraRoutes.SPEED_TEST) },
                     onOpenApnGuide = { navController.navigate(ExtraRoutes.APN_GUIDE) },
@@ -365,6 +378,17 @@ private fun SourcVpnAppRoot(
                     onClearLogs = { viewModel.clearLogs() },
                     onCheckForUpdates = { viewModel.checkForGitHubUpdates(manual = true) },
                     onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
+                )
+            }
+
+            composable(ExtraRoutes.LAN_SHARE) {
+                LanShareScreen(
+                    settings = uiState.persisted.settings,
+                    isVpnConnected = uiState.vpnStatus.isConnected,
+                    onToggleLanShare = { enabled -> viewModel.setLanProxyShareEnabled(enabled) },
+                    onConnectVpn = { requestVpnConnect() },
+                    onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -384,15 +408,16 @@ private fun SourcVpnAppRoot(
                                     putExtra(Intent.EXTRA_STREAM, uri)
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "گزارش عیب‌یابی SourcVPN\nاشتراک: ${diagnosticReport.subscriptionName}\nسرور: ${diagnosticReport.serverName}\nنتیجه: ${diagnosticReport.overallSummaryFa}"
+                                        "SourcVPN Diagnostics\n${diagnosticReport.subscriptionName} / ${diagnosticReport.serverName}\n${diagnosticReport.overallSummaryFa}"
                                     )
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                context.startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری گزارش عیب‌یابی"))
+                                context.startActivity(Intent.createChooser(shareIntent, strings.diagShareImageBtn))
                             }
                         }
                     },
-                    onOpenApnGuide = { navController.navigate(ExtraRoutes.APN_GUIDE) }
+                    onOpenApnGuide = { navController.navigate(ExtraRoutes.APN_GUIDE) },
+                    onOpenSpeedTest = { navController.navigate(ExtraRoutes.SPEED_TEST) }
                 )
             }
 
@@ -458,10 +483,10 @@ private fun SourcVpnAppRoot(
     if (showVpnDisclosureDialog) {
         AlertDialog(
             onDismissRequest = { showVpnDisclosureDialog = false },
-            title = { Text("نحوه استفاده از سرویس VPN") },
+            title = { Text(strings.vpnDisclosureTitle) },
             text = {
                 Text(
-                    text = "اپلیکیشن SourcVPN از سرویس VpnService اندروید صرفاً برای ایجاد یک تونل رمزنگاری‌شده به سروری استفاده می‌کند که خود شما وارد کرده‌اید.\n\nهیچ اطلاعات شخصی، تاریخچه وب‌گردی یا لیست برنامه‌های شما جمع‌آوری یا ذخیره نمی‌شود.",
+                    text = strings.vpnDisclosureBody,
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -474,11 +499,11 @@ private fun SourcVpnAppRoot(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
                 ) {
-                    Text("متوجه شدم و اتصال")
+                    Text(strings.vpnDisclosureAccept)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showVpnDisclosureDialog = false }) { Text("انصراف") }
+                TextButton(onClick = { showVpnDisclosureDialog = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -489,15 +514,15 @@ private fun SourcVpnAppRoot(
             ?: uiState.vpnStatus.exitLocationDisplayFa
         AlertDialog(
             onDismissRequest = { viewModel.dismissStaticIpSwitchDialog() },
-            title = { Text("هشدار تغییر موقعیت ثابت") },
+            title = { Text(strings.staticSwitchTitle) },
             text = {
                 Text(
                     text = buildString {
                         append("اشتراک فعلی شما در حالت «حفظ IP ثابت» است که ملاک آن ثابت ماندن کشور و شهر خروجی است.")
                         if (!pinnedLoc.isNullOrBlank()) {
-                            append("\nموقعیت فعلی: $pinnedLoc")
+                            append("\n($pinnedLoc)")
                         }
-                        append("\n\nتغییر سرور به «${target.name}» می‌تواند کشور یا شهر خروجی شما را تغییر دهد. آیا ادامه می‌دهید؟")
+                        append("\n\n→ ${target.name}")
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -507,12 +532,12 @@ private fun SourcVpnAppRoot(
                     onClick = { viewModel.confirmSelectServer(target) },
                     colors = ButtonDefaults.buttonColors(containerColor = AmberWarn, contentColor = Color(0xFF1F1600))
                 ) {
-                    Text("بله، سرور را تغییر بده")
+                    Text(strings.staticSwitchConfirm)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissStaticIpSwitchDialog() }) {
-                    Text("انصراف (حفظ موقعیت فعلی)")
+                    Text(strings.staticSwitchCancel)
                 }
             }
         )
@@ -536,15 +561,15 @@ private fun SourcVpnAppRoot(
             onDismissRequest = {
                 sessionDismissedQuotaSubIds = sessionDismissedQuotaSubIds + pendingQuotaAlert.subscriptionId
             },
-            title = { Text("یادآوری پایان اشتراک") },
+            title = { Text(strings.quotaAlertTitle) },
             text = {
                 Text(
                     text = buildString {
-                        append("اشتراک «${pendingQuotaAlert.subscriptionName}» رو به اتمام است:\n")
+                        append("«${pendingQuotaAlert.subscriptionName}»:\n")
                         pendingQuotaAlert.reasonsFa.forEach { reason ->
                             append("\n• $reason")
                         }
-                        append("\n\nبرای تمدید اشتراک، لطفاً به کسی که اشتراک را از او خریداری کرده‌اید مراجعه کنید.")
+                        append("\n\n${strings.quotaAlertRenewHint}")
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -556,7 +581,7 @@ private fun SourcVpnAppRoot(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = AmberWarn, contentColor = Color(0xFF1F1600))
                 ) {
-                    Text("بعداً یادآوری کن")
+                    Text(strings.quotaAlertRemindLater)
                 }
             },
             dismissButton = {
@@ -567,7 +592,7 @@ private fun SourcVpnAppRoot(
                         }
                     }
                 ) {
-                    Text("متوجه شدم، دوباره نشان نده")
+                    Text(strings.quotaAlertNeverAgain)
                 }
             }
         )
@@ -583,10 +608,10 @@ private fun SourcVpnAppRoot(
         val upd = availableUpdate!!
         AlertDialog(
             onDismissRequest = { viewModel.dismissUpdateForSession() },
-            title = { Text("نسخه جدید SourcVPN منتشر شد") },
+            title = { Text(strings.updatePopupTitle) },
             text = {
                 Text(
-                    text = "نسخه جدید v${upd.latestVersion} هم‌اکنون در دسترس است (نسخه فعلی شما: v${BuildConfig.VERSION_NAME}).\n\nبرای دریافت آخرین بهبودها و رفع باگ‌ها، نسخه جدید را دانلود و نصب کنید.",
+                    text = "v${upd.latestVersion} (v${BuildConfig.VERSION_NAME})",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -598,17 +623,17 @@ private fun SourcVpnAppRoot(
                             val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(upd.releaseUrl))
                             context.startActivity(browserIntent)
                         } catch (_: Throwable) {
-                            scope.launch { snackbarHostState.showSnackbar("باز کردن مرورگر ناموفق بود.") }
+                            scope.launch { snackbarHostState.showSnackbar("Browser error") }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B))
                 ) {
-                    Text("دانلود نسخه جدید")
+                    Text(strings.updateDownloadBtn)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.ignoreUpdateVersion(upd.latestVersion) }) {
-                    Text("این نسخه را نشان نده")
+                    Text(strings.updateIgnoreBtn)
                 }
             }
         )
