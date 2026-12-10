@@ -78,6 +78,8 @@ object SpeedTestEngine {
             // 1. Resolve Country + City (never expose raw IP)
             val exitLocation = ExitLocationResolver.resolve(viaLocalProxy = viaVpn)
             state = state.copy(
+                exitCountryCode = exitLocation?.countryCode,
+                exitCityRaw = exitLocation?.cityRaw,
                 exitLocationDisplayFa = exitLocation?.displayFa.orEmpty(),
                 progress = 0.08f
             )

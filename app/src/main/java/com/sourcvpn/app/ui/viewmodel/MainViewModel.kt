@@ -11,8 +11,10 @@ import com.sourcvpn.app.core.DiagnosticsEngine
 import com.sourcvpn.app.core.GitHubUpdateChecker
 import com.sourcvpn.app.core.ServerTester
 import com.sourcvpn.app.core.SpeedTestEngine
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.AppSettings
 import com.sourcvpn.app.data.model.DiagnosticReport
+import com.sourcvpn.app.data.model.LanShareRuntimeStats
 import com.sourcvpn.app.data.model.PersistedAppState
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.SpeedTestPhase
@@ -22,6 +24,7 @@ import com.sourcvpn.app.data.model.VpnRuntimeStatus
 import com.sourcvpn.app.data.repository.SourcRepository
 import com.sourcvpn.app.util.DiagnosticShareCardGenerator
 import com.sourcvpn.app.util.JalaliCalendar
+import com.sourcvpn.app.vpn.LanShareProxyRelay
 import com.sourcvpn.app.vpn.SourcVpnService
 import com.sourcvpn.app.vpn.VpnStateHolder
 import com.sourcvpn.app.worker.SubscriptionAutoUpdateWorker
@@ -87,6 +90,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
 
     val logs: StateFlow<List<String>> = VpnStateHolder.logs
+    val lanShareStats: StateFlow<LanShareRuntimeStats> = VpnStateHolder.lanShareStats
 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
@@ -337,10 +341,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         testAllJob = viewModelScope.launch {
             _isTestingAll.value = true
+            val lang = repo.state.value.settings.language
+            fun fmtNum(n: Int): String = if (lang == AppLanguage.FA) JalaliCalendar.toPersianDigits(n) else n.toString()
             val total = servers.size
             val doneCounter = AtomicInteger(0)
             val pendingBatch = ConcurrentHashMap<String, Int>()
-            _testingProgressText.value = "۰ / ${JalaliCalendar.toPersianDigits(total)}"
+            _testingProgressText.value = "${fmtNum(0)} / ${fmtNum(total)}"
             try {
                 val results = ServerTester.testAllServers(
                     servers = servers,
@@ -349,7 +355,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ) { serverId, ping ->
                     val completed = doneCounter.incrementAndGet()
                     pendingBatch[serverId] = ping
-                    _testingProgressText.value = "${JalaliCalendar.toPersianDigits(completed)} / ${JalaliCalendar.toPersianDigits(total)}"
+                    _testingProgressText.value = "${fmtNum(completed)} / ${fmtNum(total)}"
                     if (completed % 4 == 0 || completed == total) {
                         val flush = HashMap(pendingBatch)
                         flush.keys.forEach { pendingBatch.remove(it) }
@@ -362,7 +368,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 repo.updateServerPingsBatch(results)
                 val reachable = results.values.count { it > 0 }
-                emitMessage("تست پایان یافت: ${JalaliCalendar.toPersianDigits(reachable)} از ${JalaliCalendar.toPersianDigits(total)} سرور پاسخ دادند.")
+                val doneMsg = when (lang) {
+                    AppLanguage.EN -> "Test complete: $reachable of $total servers responded."
+                    AppLanguage.RU -> "Тест завершён: ответили $reachable из $total серверов."
+                    else -> "تست پایان یافت: ${JalaliCalendar.toPersianDigits(reachable)} از ${JalaliCalendar.toPersianDigits(total)} سرور پاسخ دادند."
+                }
+                emitMessage(doneMsg)
             } finally {
                 _isTestingAll.value = false
                 _testingProgressText.value = ""
@@ -469,6 +480,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 intervalHours = newSettings.autoUpdateIntervalHours
             )
         }
+    }
+
+    fun resetLanShareStats() {
+        LanShareProxyRelay.resetStats()
     }
 
     fun clearLogs() {

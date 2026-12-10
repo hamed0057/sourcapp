@@ -100,6 +100,7 @@ import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SkyCyan
 import com.sourcvpn.app.ui.viewmodel.MainUiState
+import com.sourcvpn.app.util.CountryDetector
 import com.sourcvpn.app.util.JalaliCalendar
 import com.sourcvpn.app.util.QrCodeGenerator
 
@@ -273,7 +274,74 @@ fun SubscriptionsScreen(
 
         Spacer(Modifier.height(10.dp))
 
-        if (subscriptions.isEmpty()) {
+        if (uiState.onlyFavorites) {
+            // Favorites mode: Hide ALL subscription cards & display ONLY favorited configs directly!
+            val subMap = subscriptions.associateBy { it.id }
+            val favServersRaw = allServers.filter { it.isFavorite }
+            val favServers = if (uiState.sortByPing) {
+                favServersRaw.sortedWith(
+                    compareBy<ServerConfig>(
+                        { it.lastPingMs == null || it.lastPingMs < 0 },
+                        { if ((it.lastPingMs ?: Int.MAX_VALUE) > 0) it.lastPingMs else Int.MAX_VALUE }
+                    )
+                )
+            } else {
+                favServersRaw
+            }
+
+            if (favServers.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.StarOutline,
+                            contentDescription = null,
+                            tint = AmberWarn.copy(alpha = 0.65f),
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = strings.emptyFavoritesTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = strings.emptyFavoritesBody,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(favServers, key = { it.id }) { server ->
+                        val parentSub = subMap[server.subscriptionId]
+                        ServerRowItem(
+                            server = server,
+                            isSelected = server.id == uiState.selectedServer?.id,
+                            isPinnedStaticIp = parentSub?.isStaticIp == true && parentSub.pinnedServerId == server.id,
+                            isTesting = uiState.testingServerIds.contains(server.id),
+                            allowDelete = parentSub?.isStandalone == true,
+                            onSelect = { onSelectServer(server) },
+                            onToggleFavorite = { onToggleFavorite(server.id) },
+                            onTestPing = { onTestSingle(server) },
+                            onShare = { shareTargetServer = server },
+                            onEdit = { onEditServer(server) },
+                            onDelete = { onDeleteServer(server.id) }
+                        )
+                    }
+                }
+            }
+        } else if (subscriptions.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -309,16 +377,15 @@ fun SubscriptionsScreen(
             ) {
                 items(subscriptions, key = { it.id }) { sub ->
                     val rawServers = allServers.filter { it.subscriptionId == sub.id }
-                    val filtered = if (uiState.onlyFavorites) rawServers.filter { it.isFavorite } else rawServers
                     val ordered = if (uiState.sortByPing) {
-                        filtered.sortedWith(
+                        rawServers.sortedWith(
                             compareBy<ServerConfig>(
                                 { it.lastPingMs == null || it.lastPingMs < 0 },
                                 { if ((it.lastPingMs ?: Int.MAX_VALUE) > 0) it.lastPingMs else Int.MAX_VALUE }
                             )
                         )
                     } else {
-                        filtered
+                        rawServers
                     }
 
                     SubscriptionCard(
@@ -689,17 +756,20 @@ private fun SubscriptionCard(
     onDeleteServer: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val lang = strings.language
     var menuExpanded by remember { mutableStateOf(false) }
 
     val isExpired = JalaliCalendar.isExpired(subscription.expireTimestampSeconds)
     val volumeSentence = JalaliCalendar.formatRemainingVolumeSentence(
         subscription.uploadBytes,
         subscription.downloadBytes,
-        subscription.totalBytes
+        subscription.totalBytes,
+        lang
     )
-    val remainingDays = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds)
-    val shamsiExpiry = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L)
-    val lastUpdated = JalaliCalendar.formatRelativeLastUpdated(subscription.lastUpdatedMillis)
+    val remainingDays = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds, language = lang)
+    val expiryDateStr = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L, lang)
+    val lastUpdated = JalaliCalendar.formatRelativeLastUpdated(subscription.lastUpdatedMillis, language = lang)
+    val displaySubName = strings.localizeSubscriptionName(subscription.name, subscription.isStandalone, subscription.isCustomName)
 
     val progressColor = when {
         isExpired -> CoralError
@@ -735,7 +805,7 @@ private fun SubscriptionCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = subscription.name,
+                            text = displaySubName,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -891,7 +961,7 @@ private fun SubscriptionCard(
                                     append(remainingDays)
                                     if (subscription.expireTimestampSeconds > 0L) {
                                         append(" · ${strings.expiryPrefix} ")
-                                        append(shamsiExpiry)
+                                        append(expiryDateStr)
                                     }
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -976,11 +1046,16 @@ private fun ServerRowItem(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val borderColor = if (isSelected) MintEmerald else MaterialTheme.colorScheme.outlineVariant
     val bgColor = if (isSelected) MintEmerald.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-    val showCountryLabel = server.countryNameFa.isNotBlank() &&
-        server.countryNameFa != "نامشخص" &&
-        server.countryNameFa != "سرور بین‌المللی"
+    val localizedCountry = CountryDetector.localizedName(server.countryCode, server.countryNameFa, strings.language)
+    val showCountryLabel = server.countryCode.isNotBlank() &&
+        !server.countryCode.equals("UN", ignoreCase = true) &&
+        localizedCountry.isNotBlank() &&
+        localizedCountry != "نامشخص" &&
+        localizedCountry != "Unknown" &&
+        localizedCountry != "Неизвестно"
 
     Column(
         modifier = Modifier
@@ -1094,7 +1169,7 @@ private fun ServerRowItem(
                 }
                 if (showCountryLabel) {
                     Text(
-                        text = server.countryNameFa,
+                        text = localizedCountry,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

@@ -1,7 +1,10 @@
 package com.sourcvpn.app.util
 
+import com.sourcvpn.app.data.model.AppLanguage
+import java.util.Locale
+
 /**
- * Detects country flag, ISO code, and Persian country name from server remarks or addresses.
+ * Detects country flag, ISO code, and localized country name from server remarks or addresses.
  */
 object CountryDetector {
 
@@ -99,6 +102,21 @@ object CountryDetector {
         if (code.isNullOrBlank()) return CountryInfo("UN", "نامشخص", "🌐")
         val upper = code.trim().uppercase()
         return isoCodeMap[upper] ?: CountryInfo(upper, upper, isoToFlagEmoji(upper))
+    }
+
+    fun localizedName(code: String?, fallbackFa: String, language: AppLanguage): String {
+        if (language == AppLanguage.FA) return fallbackFa
+        val upper = code?.trim()?.uppercase().orEmpty()
+        if (upper.isBlank() || upper == "UN") {
+            return if (language == AppLanguage.RU) "Неизвестно" else "Unknown"
+        }
+        return try {
+            val targetLocale = if (language == AppLanguage.RU) Locale("ru") else Locale.ENGLISH
+            val name = Locale("", upper).getDisplayCountry(targetLocale)
+            name.ifBlank { upper }
+        } catch (_: Throwable) {
+            upper
+        }
     }
 
     private fun extractFlagIsoCode(text: String): String? {

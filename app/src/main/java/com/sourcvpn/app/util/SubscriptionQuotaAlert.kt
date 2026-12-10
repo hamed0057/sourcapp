@@ -1,5 +1,6 @@
 package com.sourcvpn.app.util
 
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.SubscriptionGroup
 
 data class QuotaExpiryAlert(
@@ -12,8 +13,6 @@ data class QuotaExpiryAlert(
 /**
  * Evaluates non-standalone subscriptions and returns a one-time popup alert if
  * remaining volume is <= 15% OR remaining validity is <= 2 days (48 hours).
- * Cycle key includes expireTimestampSeconds + totalBytes so renewing a subscription
- * automatically re-enables reminders for the next billing cycle.
  */
 object SubscriptionQuotaAlert {
 
@@ -28,7 +27,8 @@ object SubscriptionQuotaAlert {
         subscriptions: List<SubscriptionGroup>,
         permanentlyDismissedKeys: Set<String>,
         sessionDismissedSubIds: Set<String>,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        language: AppLanguage = AppLanguage.FA
     ): QuotaExpiryAlert? {
         for (sub in subscriptions) {
             if (sub.isStandalone) continue
@@ -42,14 +42,30 @@ object SubscriptionQuotaAlert {
             if (sub.expireTimestampSeconds > 0L) {
                 val diffMillis = (sub.expireTimestampSeconds * 1000L) - nowMillis
                 if (diffMillis <= 0L) {
-                    reasons += "مهلت زمانی اشتراک به پایان رسیده است."
+                    reasons += when (language) {
+                        AppLanguage.EN -> "Your subscription has expired."
+                        AppLanguage.RU -> "Срок действия вашей подписки истёк."
+                        AppLanguage.FA -> "مهلت زمانی اشتراک به پایان رسیده است."
+                    }
                 } else if (diffMillis <= TWO_DAYS_MILLIS) {
                     val totalHours = diffMillis / (1000L * 3600L)
                     val days = totalHours / 24L
-                    val timeText = when {
-                        days >= 1L -> "فقط ${JalaliCalendar.toPersianDigits(days)} روز تا پایان اشتراک باقی مانده است."
-                        totalHours >= 1L -> "فقط ${JalaliCalendar.toPersianDigits(totalHours)} ساعت تا پایان اشتراک باقی مانده است."
-                        else -> "کمتر از ۱ ساعت تا پایان اشتراک باقی مانده است."
+                    val timeText = when (language) {
+                        AppLanguage.EN -> when {
+                            days >= 1L -> "Only $days day(s) left before expiration."
+                            totalHours >= 1L -> "Only $totalHours hour(s) left before expiration."
+                            else -> "Less than 1 hour left before expiration."
+                        }
+                        AppLanguage.RU -> when {
+                            days >= 1L -> "Осталось всего $days дн. до окончания подписки."
+                            totalHours >= 1L -> "Осталось всего $totalHours ч. до окончания подписки."
+                            else -> "Осталось менее 1 часа до окончания подписки."
+                        }
+                        AppLanguage.FA -> when {
+                            days >= 1L -> "فقط ${JalaliCalendar.toPersianDigits(days)} روز تا پایان اشتراک باقی مانده است."
+                            totalHours >= 1L -> "فقط ${JalaliCalendar.toPersianDigits(totalHours)} ساعت تا پایان اشتراک باقی مانده است."
+                            else -> "کمتر از ۱ ساعت تا پایان اشتراک باقی مانده است."
+                        }
                     }
                     reasons += timeText
                 }
@@ -58,11 +74,19 @@ object SubscriptionQuotaAlert {
             if (sub.totalBytes > 0L && sub.remainingProgress <= LOW_VOLUME_RATIO) {
                 val remaining = sub.remainingBytes
                 if (remaining <= 0L) {
-                    reasons += "حجم این اشتراک به پایان رسیده است."
+                    reasons += when (language) {
+                        AppLanguage.EN -> "Your traffic quota has run out."
+                        AppLanguage.RU -> "Трафик подписки полностью израсходован."
+                        AppLanguage.FA -> "حجم این اشتراک به پایان رسیده است."
+                    }
                 } else {
-                    val remStr = JalaliCalendar.formatDataSizeShort(remaining)
-                    val totStr = JalaliCalendar.formatDataSizeShort(sub.totalBytes)
-                    reasons += "فقط $remStr از $totStr حجم اشتراک باقی مانده است."
+                    val remStr = JalaliCalendar.formatDataSizeShort(remaining, language)
+                    val totStr = JalaliCalendar.formatDataSizeShort(sub.totalBytes, language)
+                    reasons += when (language) {
+                        AppLanguage.EN -> "Only $remStr of $totStr traffic remaining."
+                        AppLanguage.RU -> "Осталось всего $remStr из $totStr трафика."
+                        AppLanguage.FA -> "فقط $remStr از $totStr حجم اشتراک باقی مانده است."
+                    }
                 }
             }
 

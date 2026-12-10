@@ -274,6 +274,7 @@ app.whenReady().then(async () => {
   xrayManager.on('log', (line) => sendToRenderer('xray-log', line));
   xrayManager.on('logs-cleared', () => sendToRenderer('xray-logs-cleared'));
   xrayManager.on('state-changed', (st) => sendToRenderer('state-updated', st));
+  xrayManager.on('lan-share-stats', (stats) => sendToRenderer('lan-share-stats', stats));
 
   // Register custom protocol handler cleanly
   if (app.isPackaged) {
@@ -360,6 +361,7 @@ function registerIpcHandlers() {
       isAdmin,
       state: store.getState(),
       vpnStatus: xrayManager.status,
+      lanShareStats: xrayManager.getLanShareStats(),
       logs: xrayManager.logs,
       directPresets: directBypass.PRESETS
     };
@@ -541,8 +543,14 @@ function registerIpcHandlers() {
       socksPort: LOCAL_SOCKS_PORT,
       isAdmin,
       enabled: Boolean(settings.lanProxyShareEnabled),
-      isConnected: xrayManager ? xrayManager.isLocalProxyReady() : false
+      isConnected: xrayManager ? xrayManager.isLocalProxyReady() : false,
+      stats: xrayManager ? xrayManager.getLanShareStats() : null
     };
+  });
+
+  ipcMain.handle('reset-lan-share-stats', async () => {
+    if (xrayManager) xrayManager.resetLanShareStats();
+    return { ok: true };
   });
 
   ipcMain.handle('enable-lan-firewall', async () => {

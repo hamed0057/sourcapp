@@ -1547,6 +1547,109 @@ html[data-theme='light'] .ambient-glow {
   direction: ltr;
   unicode-bidi: isolate;
 }
+.lan-clients-box {
+  background: var(--surface-elev);
+  border: 1px solid var(--outline-soft);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lan-clients-box.has-active {
+  border-color: color-mix(in srgb, var(--emerald) 55%, var(--outline));
+}
+.lan-clients-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lan-clients-head strong {
+  font-size: 13.5px;
+}
+.lan-total-strip {
+  background: var(--surface);
+  border: 1px solid var(--outline-soft);
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lan-total-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lan-total-nums {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.lan-stat-down { color: var(--emerald); }
+.lan-stat-up { color: var(--cyan); }
+.lan-clients-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lan-client-row {
+  background: var(--surface);
+  border: 1px solid var(--outline-soft);
+  border-radius: 11px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lan-client-row.active {
+  border-color: color-mix(in srgb, var(--emerald) 48%, var(--outline));
+}
+.lan-client-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lan-client-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+.lan-client-row.active .lan-client-dot {
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
+}
+.lan-client-ip {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text);
+  direction: ltr;
+  unicode-bidi: isolate;
+  margin-inline-end: auto;
+}
+.lan-client-usage {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.flat-favorites-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .lan-guide-list {
   display: flex;
   flex-direction: column;

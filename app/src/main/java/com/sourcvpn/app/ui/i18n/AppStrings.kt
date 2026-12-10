@@ -5,7 +5,47 @@ import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.ThemeMode
 import com.sourcvpn.app.util.JalaliCalendar
 
-data class AppStrings(
+private class LanShareStrings(
+    val lanScreenTitle: String,
+    val lanTabSetup: String,
+    val lanTabGuide: String,
+    val lanToggleTitle: String,
+    val lanToggleDesc: String,
+    val lanVpnReadyBanner: String,
+    val lanVpnOffBanner: String,
+    val lanConnectNowBtn: String,
+    val lanDetectedIpTitle: String,
+    val lanHotspotBadge: String,
+    val lanWifiBadge: String,
+    val lanNoIpDetected: String,
+    val lanPortsTitle: String,
+    val lanHttpPortLabel: String,
+    val lanSocksPortLabel: String,
+    val lanRecommendedBadge: String,
+    val lanSecurityWarning: String,
+    val lanClientsTitle: String,
+    val lanClientsCountFmt: (Int) -> String,
+    val lanNoClientsYet: String,
+    val lanClientActiveBadge: String,
+    val lanClientIdleBadge: String,
+    val lanTotalSharedLabel: String,
+    val lanResetStatsBtn: String,
+    val lanGuideIntro: String,
+    val lanGuideHotspotTitle: String,
+    val lanGuideHotspotSteps: List<String>,
+    val lanGuideAndroidTitle: String,
+    val lanGuideAndroidSteps: List<String>,
+    val lanGuideIphoneTitle: String,
+    val lanGuideIphoneSteps: List<String>,
+    val lanGuideConsoleTitle: String,
+    val lanGuideConsoleSteps: List<String>,
+    val lanGuideTvTitle: String,
+    val lanGuideTvSteps: List<String>,
+    val lanGuideDesktopTitle: String,
+    val lanGuideDesktopSteps: List<String>
+)
+
+class AppStrings(
     val language: AppLanguage,
     // Bottom Navigation
     val navHome: String,
@@ -168,37 +208,6 @@ data class AppStrings(
     val logsDialogTitle: String,
     val logsEmpty: String,
     val clearLogs: String,
-    // LAN / Hotspot Share Screen
-    val lanScreenTitle: String,
-    val lanTabSetup: String,
-    val lanTabGuide: String,
-    val lanToggleTitle: String,
-    val lanToggleDesc: String,
-    val lanVpnReadyBanner: String,
-    val lanVpnOffBanner: String,
-    val lanConnectNowBtn: String,
-    val lanDetectedIpTitle: String,
-    val lanHotspotBadge: String,
-    val lanWifiBadge: String,
-    val lanNoIpDetected: String,
-    val lanPortsTitle: String,
-    val lanHttpPortLabel: String,
-    val lanSocksPortLabel: String,
-    val lanRecommendedBadge: String,
-    val lanSecurityWarning: String,
-    val lanGuideIntro: String,
-    val lanGuideHotspotTitle: String,
-    val lanGuideHotspotSteps: List<String>,
-    val lanGuideAndroidTitle: String,
-    val lanGuideAndroidSteps: List<String>,
-    val lanGuideIphoneTitle: String,
-    val lanGuideIphoneSteps: List<String>,
-    val lanGuideConsoleTitle: String,
-    val lanGuideConsoleSteps: List<String>,
-    val lanGuideTvTitle: String,
-    val lanGuideTvSteps: List<String>,
-    val lanGuideDesktopTitle: String,
-    val lanGuideDesktopSteps: List<String>,
     // Speed Test Screen
     val speedViaVpnFmt: (String) -> String,
     val speedDirectMode: String,
@@ -256,6 +265,72 @@ data class AppStrings(
     val updateDownloadBtn: String,
     val updateIgnoreBtn: String
 ) {
+    private val lan: LanShareStrings
+        get() = when (language) {
+            AppLanguage.FA -> LAN_FA
+            AppLanguage.EN -> LAN_EN
+            AppLanguage.RU -> LAN_RU
+        }
+
+    val emptyFavoritesTitle: String
+        get() = when (language) {
+            AppLanguage.FA -> "هنوز کانفیگی به علاقه‌مندی‌ها اضافه نشده است"
+            AppLanguage.EN -> "No favorite configs yet"
+            AppLanguage.RU -> "Нет избранных конфигов"
+        }
+
+    val emptyFavoritesBody: String
+        get() = when (language) {
+            AppLanguage.FA -> "برای دسترسی سریع به سرورهای دلخواه، روی آیکون ستاره (☆) کنار هر کانفیگ بزنید."
+            AppLanguage.EN -> "Tap the star icon (☆) next to any server to pin it here for quick access."
+            AppLanguage.RU -> "Нажмите звёздочку (☆) рядом с любым сервером, чтобы закрепить его здесь."
+        }
+
+    val staticSwitchBody: String
+        get() = when (language) {
+            AppLanguage.FA -> "اشتراک فعلی شما در حالت «حفظ IP ثابت» است که ملاک آن ثابت ماندن کشور و شهر خروجی است. تغییر سرور می‌تواند کشور یا شهر شما را تغییر دهد. آیا ادامه می‌دهید؟"
+            AppLanguage.EN -> "Your current subscription has Static IP Lock enabled (keeping Country & City constant). Switching servers may change your exit location. Continue?"
+            AppLanguage.RU -> "Для текущей подписки включена защита статичного IP (страна и город). Смена сервера может изменить локацию выхода. Продолжить?"
+        }
+
+    val lanScreenTitle: String get() = lan.lanScreenTitle
+    val lanTabSetup: String get() = lan.lanTabSetup
+    val lanTabGuide: String get() = lan.lanTabGuide
+    val lanToggleTitle: String get() = lan.lanToggleTitle
+    val lanToggleDesc: String get() = lan.lanToggleDesc
+    val lanVpnReadyBanner: String get() = lan.lanVpnReadyBanner
+    val lanVpnOffBanner: String get() = lan.lanVpnOffBanner
+    val lanConnectNowBtn: String get() = lan.lanConnectNowBtn
+    val lanDetectedIpTitle: String get() = lan.lanDetectedIpTitle
+    val lanHotspotBadge: String get() = lan.lanHotspotBadge
+    val lanWifiBadge: String get() = lan.lanWifiBadge
+    val lanNoIpDetected: String get() = lan.lanNoIpDetected
+    val lanPortsTitle: String get() = lan.lanPortsTitle
+    val lanHttpPortLabel: String get() = lan.lanHttpPortLabel
+    val lanSocksPortLabel: String get() = lan.lanSocksPortLabel
+    val lanRecommendedBadge: String get() = lan.lanRecommendedBadge
+    val lanSecurityWarning: String get() = lan.lanSecurityWarning
+    val lanClientsTitle: String get() = lan.lanClientsTitle
+    val lanClientsCountFmt: (Int) -> String get() = lan.lanClientsCountFmt
+    val lanNoClientsYet: String get() = lan.lanNoClientsYet
+    val lanClientActiveBadge: String get() = lan.lanClientActiveBadge
+    val lanClientIdleBadge: String get() = lan.lanClientIdleBadge
+    val lanTotalSharedLabel: String get() = lan.lanTotalSharedLabel
+    val lanResetStatsBtn: String get() = lan.lanResetStatsBtn
+    val lanGuideIntro: String get() = lan.lanGuideIntro
+    val lanGuideHotspotTitle: String get() = lan.lanGuideHotspotTitle
+    val lanGuideHotspotSteps: List<String> get() = lan.lanGuideHotspotSteps
+    val lanGuideAndroidTitle: String get() = lan.lanGuideAndroidTitle
+    val lanGuideAndroidSteps: List<String> get() = lan.lanGuideAndroidSteps
+    val lanGuideIphoneTitle: String get() = lan.lanGuideIphoneTitle
+    val lanGuideIphoneSteps: List<String> get() = lan.lanGuideIphoneSteps
+    val lanGuideConsoleTitle: String get() = lan.lanGuideConsoleTitle
+    val lanGuideConsoleSteps: List<String> get() = lan.lanGuideConsoleSteps
+    val lanGuideTvTitle: String get() = lan.lanGuideTvTitle
+    val lanGuideTvSteps: List<String> get() = lan.lanGuideTvSteps
+    val lanGuideDesktopTitle: String get() = lan.lanGuideDesktopTitle
+    val lanGuideDesktopSteps: List<String> get() = lan.lanGuideDesktopSteps
+
     fun formatDigits(input: String): String {
         return if (language == AppLanguage.FA) JalaliCalendar.toPersianDigits(input) else input
     }
@@ -266,6 +341,29 @@ data class AppStrings(
         ThemeMode.DARK -> themeDark
         ThemeMode.LIGHT -> themeLight
         ThemeMode.SYSTEM -> themeSystem
+    }
+
+    fun localizeSubscriptionName(name: String, isStandalone: Boolean, isCustomName: Boolean): String {
+        if (language == AppLanguage.FA) return name
+        if (isStandalone && name.trim() == "کانفیگ‌های تکی") {
+            return if (language == AppLanguage.RU) "Отдельные конфиги" else "Standalone Configs"
+        }
+        if (!isCustomName) {
+            val trimmed = name.trim()
+            if (trimmed == "اشتراک من") {
+                return if (language == AppLanguage.RU) "Моя подписка" else "My Subscription"
+            }
+            if (trimmed.startsWith("اشتراک ")) {
+                val suffix = trimmed.removePrefix("اشتراک ").trim()
+                    .replace('۰', '0').replace('۱', '1').replace('۲', '2')
+                    .replace('۳', '3').replace('۴', '4').replace('۵', '5')
+                    .replace('۶', '6').replace('۷', '7').replace('۸', '8').replace('۹', '9')
+                if (suffix.all { it.isDigit() } && suffix.isNotEmpty()) {
+                    return if (language == AppLanguage.RU) "Подписка $suffix" else "Subscription $suffix"
+                }
+            }
+        }
+        return name
     }
 
     companion object {
@@ -431,63 +529,6 @@ data class AppStrings(
             logsDialogTitle = "لاگ‌های هسته Xray",
             logsEmpty = "هنوز لاگی ثبت نشده است.",
             clearLogs = "پاک‌کردن",
-            lanScreenTitle = "اشتراک‌گذاری VPN روی شبکه",
-            lanTabSetup = "راه‌اندازی و وضعیت",
-            lanTabGuide = "آموزش قدم‌به‌قدم",
-            lanToggleTitle = "اشتراک‌گذاری VPN با دستگاه‌های دیگر",
-            lanToggleDesc = "پروکسی محلی Xray را روی شبکه Wi-Fi و هات‌اسپات گوشی باز می‌کند تا سایر دستگاه‌ها بدون نصب فیلترشکن وصل شوند.",
-            lanVpnReadyBanner = "VPN متصل و آماده اشتراک‌گذاری است",
-            lanVpnOffBanner = "برای اشتراک‌گذاری، ابتدا VPN را وصل کنید",
-            lanConnectNowBtn = "اتصال VPN",
-            lanDetectedIpTitle = "آدرس IP این گوشی در شبکه",
-            lanHotspotBadge = "هات‌اسپات موبایل",
-            lanWifiBadge = "شبکه Wi-Fi",
-            lanNoIpDetected = "آدرس Wi-Fi یا هات‌اسپات پیدا نشد. لطفاً Wi-Fi یا Hotspot گوشی را روشن کنید و روی بروزرسانی بزنید.",
-            lanPortsTitle = "پورت‌های اتصال",
-            lanHttpPortLabel = "پورت پروکسی HTTP (پیشنهادی)",
-            lanSocksPortLabel = "پورت پروکسی SOCKS5",
-            lanRecommendedBadge = "ساده‌ترین",
-            lanSecurityWarning = "نکته امنیتی: این قابلیت را فقط روی Wi-Fi خانگی یا هات‌اسپات رمزدار خودتان روشن کنید و در Wi-Fiهای عمومی خاموش نگه دارید.",
-            lanGuideIntro = "در ۲ دقیقه اینترنتِ دارای VPN گوشی خود را روی گوشی دیگر، آیفون، پلی‌استیشن یا تلویزیون به اشتراک بگذارید:",
-            lanGuideHotspotTitle = "۱. اشتراک از طریق هات‌اسپات موبایل (بدون مودم)",
-            lanGuideHotspotSteps = listOf(
-                "ابتدا در همین گوشی، هات‌اسپات (Hotspot) را روشن کنید و SourcVPN را متصل کنید.",
-                "سوییچ «اشتراک‌گذاری VPN» را در تب «راه‌اندازی و وضعیت» روشن کنید.",
-                "آدرس IP نمایش‌داده‌شده (معمولاً 192.168.43.1 یا مشابه) و پورت HTTP 10809 را یادداشت کنید.",
-                "گوشی یا دستگاه دوم را به هات‌اسپات این گوشی وصل کنید و طبق راهنمای دستگاه دوم، Proxy را وارد نمایید."
-            ),
-            lanGuideAndroidTitle = "۲. اتصال روی گوشی اندروید دیگر",
-            lanGuideAndroidSteps = listOf(
-                "گوشی دوم را به همان Wi-Fi یا هات‌اسپات این گوشی وصل کنید.",
-                "در گوشی دوم وارد تنظیمات Wi-Fi شوید و روی نام شبکه متصل‌شده (آیکون چرخ‌دنده) بزنید.",
-                "بخش «پروکسی» (Proxy) را روی «دستی» (Manual) قرار دهید.",
-                "در فیلد Hostname آدرس IP نمایش‌داده‌شده و در فیلد Port عدد 10809 را وارد کرده و ذخیره (Save) کنید."
-            ),
-            lanGuideIphoneTitle = "۳. اتصال روی آیفون و آیپد (iOS / iPadOS)",
-            lanGuideIphoneSteps = listOf(
-                "آیفون را به همان Wi-Fi یا هات‌اسپات وصل کنید.",
-                "وارد Settings > Wi-Fi شوید و روی دکمه (i) کنار نام شبکه بزنید.",
-                "به پایین اسکرول کنید، Configure Proxy را روی Manual بگذارید.",
-                "در Server آدرس IP این گوشی و در Port عدد 10809 را وارد کنید (Authentication خاموش بماند) و Save را بزنید."
-            ),
-            lanGuideConsoleTitle = "۴. اتصال روی پلی‌استیشن (PS4 / PS5)",
-            lanGuideConsoleSteps = listOf(
-                "کنسول و این گوشی را به یک Wi-Fi مشترک (یا هات‌اسپات گوشی) وصل کنید.",
-                "در کنسول وارد Settings > Network > Set Up Internet Connection شوید.",
-                "حالت Custom (یا Advanced Settings در PS5) را انتخاب کنید و بخش Proxy Server را روی Use بگذارید.",
-                "در Address آدرس IP این گوشی و در Port Number عدد 10809 را وارد و تست اتصال بگیرید."
-            ),
-            lanGuideTvTitle = "۵. اتصال روی تلویزیون هوشمند و اندروید تی‌وی",
-            lanGuideTvSteps = listOf(
-                "تلویزیون را به همان Wi-Fi یا هات‌اسپات متصل کنید.",
-                "در تنظیمات شبکه تلویزیون، گزینه Proxy را روی Manual قرار دهید.",
-                "آدرس IP این گوشی و پورت 10809 را وارد کرده و تایید کنید."
-            ),
-            lanGuideDesktopTitle = "۶. اتصال روی لپ‌تاپ یا تلگرام",
-            lanGuideDesktopSteps = listOf(
-                "برای کل ویندوز/مک: در تنظیمات Proxy سیستم، پروکسی HTTP را با IP این گوشی و پورت 10809 فعال کنید.",
-                "فقط برای تلگرام: در Settings > Data and Storage > Proxy Settings یک پروکسی SOCKS5 با IP این گوشی و پورت 10808 اضافه کنید."
-            ),
             speedViaVpnFmt = { srv -> "تست از طریق VPN · $srv" },
             speedDirectMode = "تست روی اینترنت مستقیم گوشی (VPN خاموش است)",
             speedPhaseIdle = "آماده شروع",
@@ -699,63 +740,6 @@ data class AppStrings(
             logsDialogTitle = "Xray Core Logs",
             logsEmpty = "No logs recorded yet.",
             clearLogs = "Clear",
-            lanScreenTitle = "Share VPN Over Network",
-            lanTabSetup = "Setup & Status",
-            lanTabGuide = "Step-by-Step Guide",
-            lanToggleTitle = "Share VPN with Other Devices",
-            lanToggleDesc = "Opens Xray's local proxy on your Wi-Fi and Hotspot so other phones, consoles or TVs can use this VPN without installing an app.",
-            lanVpnReadyBanner = "VPN is connected and ready to share",
-            lanVpnOffBanner = "Connect VPN first to start sharing",
-            lanConnectNowBtn = "Connect VPN",
-            lanDetectedIpTitle = "This Phone's Local IP Address",
-            lanHotspotBadge = "Mobile Hotspot",
-            lanWifiBadge = "Wi-Fi Network",
-            lanNoIpDetected = "No Wi-Fi or Hotspot IP detected. Turn on Wi-Fi or Mobile Hotspot and tap Refresh.",
-            lanPortsTitle = "Proxy Ports",
-            lanHttpPortLabel = "HTTP Proxy Port (Recommended)",
-            lanSocksPortLabel = "SOCKS5 Proxy Port",
-            lanRecommendedBadge = "Easiest",
-            lanSecurityWarning = "Security tip: Enable this only on your home Wi-Fi or password-protected Hotspot, and turn it off on public Wi-Fi.",
-            lanGuideIntro = "Share this phone's VPN connection with another phone, iPhone, PlayStation, Smart TV or laptop in 2 minutes:",
-            lanGuideHotspotTitle = "1. Share via Mobile Hotspot (No Router Needed)",
-            lanGuideHotspotSteps = listOf(
-                "Turn on Mobile Hotspot on this phone and connect SourcVPN.",
-                "Enable the \"Share VPN with Other Devices\" switch in the Setup tab.",
-                "Note the Hotspot IP shown above (typically 192.168.43.1) and HTTP Port 10809.",
-                "Connect the second device to this Hotspot and set its Wi-Fi Proxy using the steps below."
-            ),
-            lanGuideAndroidTitle = "2. Connect Another Android Phone",
-            lanGuideAndroidSteps = listOf(
-                "Connect the second Android phone to the same Wi-Fi or this Hotspot.",
-                "Open Wi-Fi Settings on the second phone and tap the gear icon next to the connected network.",
-                "Set Proxy to Manual.",
-                "Enter the IP address above as Hostname, enter 10809 as Port, and tap Save."
-            ),
-            lanGuideIphoneTitle = "3. Connect iPhone / iPad (iOS)",
-            lanGuideIphoneSteps = listOf(
-                "Connect the iPhone to the same Wi-Fi or this Hotspot.",
-                "Go to Settings > Wi-Fi and tap the (i) icon next to the network.",
-                "Scroll down to HTTP Proxy > Configure Proxy > Manual.",
-                "Enter this phone's IP as Server and 10809 as Port (leave Authentication off), then tap Save."
-            ),
-            lanGuideConsoleTitle = "4. Connect PlayStation (PS4 / PS5)",
-            lanGuideConsoleSteps = listOf(
-                "Connect your console and this phone to the same Wi-Fi (or Hotspot).",
-                "Go to Settings > Network > Set Up Internet Connection.",
-                "Choose Custom (or Advanced Settings on PS5) and set Proxy Server to Use.",
-                "Enter this phone's IP as Address and 10809 as Port Number, then test connection."
-            ),
-            lanGuideTvTitle = "5. Connect Smart TV / Android TV",
-            lanGuideTvSteps = listOf(
-                "Connect your TV to the same Wi-Fi or Hotspot.",
-                "Open TV Network Settings and change Proxy to Manual.",
-                "Enter this phone's IP and port 10809, then confirm."
-            ),
-            lanGuideDesktopTitle = "6. Connect Laptop or Telegram",
-            lanGuideDesktopSteps = listOf(
-                "System-wide (Windows/Mac): Enable HTTP Proxy in OS network settings with this IP and port 10809.",
-                "Telegram only: Go to Settings > Data and Storage > Proxy Settings and add a SOCKS5 proxy with this IP and port 10808."
-            ),
             speedViaVpnFmt = { srv -> "Testing via VPN · $srv" },
             speedDirectMode = "Testing direct mobile internet (VPN is off)",
             speedPhaseIdle = "Ready to start",
@@ -967,63 +951,6 @@ data class AppStrings(
             logsDialogTitle = "Логи ядра Xray",
             logsEmpty = "Логов пока нет.",
             clearLogs = "Очистить",
-            lanScreenTitle = "Раздача VPN в локальной сети",
-            lanTabSetup = "Настройка и статус",
-            lanTabGuide = "Пошаговая инструкция",
-            lanToggleTitle = "Раздавать VPN другим устройствам",
-            lanToggleDesc = "Открывает локальный прокси Xray в вашей сети Wi-Fi / Hotspot, чтобы другие устройства работали через VPN без установки приложения.",
-            lanVpnReadyBanner = "VPN подключён и готов к раздаче",
-            lanVpnOffBanner = "Сначала подключите VPN для раздачи",
-            lanConnectNowBtn = "Подключить VPN",
-            lanDetectedIpTitle = "Локальный IP-адрес этого телефона",
-            lanHotspotBadge = "Точка доступа (Hotspot)",
-            lanWifiBadge = "Сеть Wi-Fi",
-            lanNoIpDetected = "IP-адрес Wi-Fi или Hotspot не найден. Включите Wi-Fi или точку доступа и нажмите «Обновить».",
-            lanPortsTitle = "Порты подключения",
-            lanHttpPortLabel = "HTTP-прокси порт (рекомендуется)",
-            lanSocksPortLabel = "SOCKS5-прокси порт",
-            lanRecommendedBadge = "Проще всего",
-            lanSecurityWarning = "Безопасность: включайте только в домашнем Wi-Fi или своей точке доступа с паролем. Выключайте в публичных сетях.",
-            lanGuideIntro = "Поделитесь VPN-соединением этого телефона с другим смартфоном, iPhone, PlayStation или Smart TV за 2 минуты:",
-            lanGuideHotspotTitle = "1. Раздача через точку доступа (без роутера)",
-            lanGuideHotspotSteps = listOf(
-                "Включите точку доступа (Hotspot) на этом телефоне и подключите SourcVPN.",
-                "Активируйте переключатель «Раздавать VPN» во вкладке «Настройка и статус».",
-                "Запомните IP точки доступа выше (обычно 192.168.43.1) и HTTP-порт 10809.",
-                "Подключите второе устройство к вашей точке доступа и пропишите прокси по инструкции ниже."
-            ),
-            lanGuideAndroidTitle = "2. Подключение другого Android-смартфона",
-            lanGuideAndroidSteps = listOf(
-                "Подключите второй телефон к тому же Wi-Fi или к точке доступа.",
-                "Откройте настройки Wi-Fi на втором телефоне и нажмите значок шестерёнки рядом с сетью.",
-                "Выберите Прокси > Вручную (Manual).",
-                "Укажите IP-адрес этого телефона в поле «Имя хоста» и 10809 в поле «Порт», затем сохраните."
-            ),
-            lanGuideIphoneTitle = "3. Подключение iPhone / iPad (iOS)",
-            lanGuideIphoneSteps = listOf(
-                "Подключите iPhone к тому же Wi-Fi или точке доступа.",
-                "Откройте Настройки > Wi-Fi и нажмите (i) рядом с сетью.",
-                "Внизу откройте Настройка прокси > Вручную.",
-                "Введите IP этого телефона в «Сервер» и 10809 в «Порт» (аутентификация выкл), нажмите «Сохранить»."
-            ),
-            lanGuideConsoleTitle = "4. Подключение PlayStation (PS4 / PS5)",
-            lanGuideConsoleSteps = listOf(
-                "Подключите консоль и этот телефон к одному Wi-Fi (или точке доступа).",
-                "Откройте Настройки > Сеть > Установить соединение с Интернетом.",
-                "Выберите «Специальный» (или «Доп. настройки» на PS5) и включите «Прокси-сервер».",
-                "Укажите IP этого телефона и порт 10809, затем проверьте соединение."
-            ),
-            lanGuideTvTitle = "5. Подключение Smart TV / Android TV",
-            lanGuideTvSteps = listOf(
-                "Подключите телевизор к тому же Wi-Fi или точке доступа.",
-                "В настройках сети ТВ выберите Прокси > Вручную.",
-                "Введите IP этого телефона и порт 10809 и сохраните."
-            ),
-            lanGuideDesktopTitle = "6. Ноутбук или Telegram",
-            lanGuideDesktopSteps = listOf(
-                "Для Windows/Mac: укажите HTTP-прокси в настройках сети системы с этим IP и портом 10809.",
-                "Только для Telegram: Настройки > Данные и память > Прокси > добавить SOCKS5 с этим IP и портом 10808."
-            ),
             speedViaVpnFmt = { srv -> "Тест через VPN · $srv" },
             speedDirectMode = "Тест прямого интернета (VPN выключен)",
             speedPhaseIdle = "Готов к запуску",
@@ -1077,6 +1004,207 @@ data class AppStrings(
             updatePopupTitle = "Доступна новая версия SourcVPN",
             updateDownloadBtn = "Скачать обновление",
             updateIgnoreBtn = "Пропустить эту версию"
+        )
+
+        private val LAN_FA = LanShareStrings(
+            lanScreenTitle = "اشتراک‌گذاری VPN روی شبکه",
+            lanTabSetup = "راه‌اندازی و وضعیت",
+            lanTabGuide = "آموزش قدم‌به‌قدم",
+            lanToggleTitle = "اشتراک‌گذاری VPN با دستگاه‌های دیگر",
+            lanToggleDesc = "پروکسی محلی Xray را روی شبکه Wi-Fi و هات‌اسپات گوشی باز می‌کند تا سایر دستگاه‌ها بدون نصب فیلترشکن وصل شوند.",
+            lanVpnReadyBanner = "VPN متصل و آماده اشتراک‌گذاری است",
+            lanVpnOffBanner = "برای اشتراک‌گذاری، ابتدا VPN را وصل کنید",
+            lanConnectNowBtn = "اتصال VPN",
+            lanDetectedIpTitle = "آدرس IP این گوشی در شبکه",
+            lanHotspotBadge = "هات‌اسپات موبایل",
+            lanWifiBadge = "شبکه Wi-Fi",
+            lanNoIpDetected = "آدرس Wi-Fi یا هات‌اسپات پیدا نشد. لطفاً Wi-Fi یا Hotspot گوشی را روشن کنید و روی بروزرسانی بزنید.",
+            lanPortsTitle = "پورت‌های اتصال",
+            lanHttpPortLabel = "پورت پروکسی HTTP (پیشنهادی)",
+            lanSocksPortLabel = "پورت پروکسی SOCKS5",
+            lanRecommendedBadge = "ساده‌ترین",
+            lanSecurityWarning = "نکته امنیتی: این قابلیت را فقط روی Wi-Fi خانگی یا هات‌اسپات رمزدار خودتان روشن کنید و در Wi-Fiهای عمومی خاموش نگه دارید.",
+            lanClientsTitle = "دستگاه‌های متصل و میزان مصرف",
+            lanClientsCountFmt = { n -> "${JalaliCalendar.toPersianDigits(n)} دستگاه متصل" },
+            lanNoClientsYet = "هنوز دستگاهی به پروکسی اشتراک‌گذاری‌شده وصل نشده است. پس از تنظیم Proxy روی دستگاه دوم و باز کردن یک صفحه وب، آدرس IP و مصرف لحظه‌ای آن اینجا نمایش داده می‌شود.",
+            lanClientActiveBadge = "متصل",
+            lanClientIdleBadge = "آماده‌باش",
+            lanTotalSharedLabel = "مجموع مصرف اشتراک‌گذاری‌شده",
+            lanResetStatsBtn = "صفر کردن آمار",
+            lanGuideIntro = "در ۲ دقیقه اینترنتِ دارای VPN گوشی خود را روی گوشی دیگر، آیفون، پلی‌استیشن یا تلویزیون به اشتراک بگذارید:",
+            lanGuideHotspotTitle = "۱. اشتراک از طریق هات‌اسپات موبایل (بدون مودم)",
+            lanGuideHotspotSteps = listOf(
+                "ابتدا در همین گوشی، هات‌اسپات (Hotspot) را روشن کنید و SourcVPN را متصل کنید.",
+                "سوییچ «اشتراک‌گذاری VPN» را در تب «راه‌اندازی و وضعیت» روشن کنید.",
+                "آدرس IP نمایش‌داده‌شده (معمولاً 192.168.43.1 یا مشابه) و پورت HTTP 10809 را یادداشت کنید.",
+                "گوشی یا دستگاه دوم را به هات‌اسپات این گوشی وصل کنید و طبق راهنمای دستگاه دوم، Proxy را وارد نمایید."
+            ),
+            lanGuideAndroidTitle = "۲. اتصال روی گوشی اندروید دیگر",
+            lanGuideAndroidSteps = listOf(
+                "گوشی دوم را به همان Wi-Fi یا هات‌اسپات این گوشی وصل کنید.",
+                "در گوشی دوم وارد تنظیمات Wi-Fi شوید و روی نام شبکه متصل‌شده (آیکون چرخ‌دنده) بزنید.",
+                "بخش «پروکسی» (Proxy) را روی «دستی» (Manual) قرار دهید.",
+                "در فیلد Hostname آدرس IP نمایش‌داده‌شده و در فیلد Port عدد 10809 را وارد کرده و ذخیره (Save) کنید."
+            ),
+            lanGuideIphoneTitle = "۳. اتصال روی آیفون و آیپد (iOS / iPadOS)",
+            lanGuideIphoneSteps = listOf(
+                "آیفون را به همان Wi-Fi یا هات‌اسپات وصل کنید.",
+                "وارد Settings > Wi-Fi شوید و روی دکمه (i) کنار نام شبکه بزنید.",
+                "به پایین اسکرول کنید، Configure Proxy را روی Manual بگذارید.",
+                "در Server آدرس IP این گوشی و در Port عدد 10809 را وارد کنید (Authentication خاموش بماند) و Save را بزنید."
+            ),
+            lanGuideConsoleTitle = "۴. اتصال روی پلی‌استیشن (PS4 / PS5)",
+            lanGuideConsoleSteps = listOf(
+                "کنسول و این گوشی را به یک Wi-Fi مشترک (یا هات‌اسپات گوشی) وصل کنید.",
+                "در کنسول وارد Settings > Network > Set Up Internet Connection شوید.",
+                "حالت Custom (یا Advanced Settings در PS5) را انتخاب کنید و بخش Proxy Server را روی Use بگذارید.",
+                "در Address آدرس IP این گوشی و در Port Number عدد 10809 را وارد و تست اتصال بگیرید."
+            ),
+            lanGuideTvTitle = "۵. اتصال روی تلویزیون هوشمند و اندروید تی‌وی",
+            lanGuideTvSteps = listOf(
+                "تلویزیون را به همان Wi-Fi یا هات‌اسپات متصل کنید.",
+                "در تنظیمات شبکه تلویزیون، گزینه Proxy را روی Manual قرار دهید.",
+                "آدرس IP این گوشی و پورت 10809 را وارد کرده و تایید کنید."
+            ),
+            lanGuideDesktopTitle = "۶. اتصال روی لپ‌تاپ یا تلگرام",
+            lanGuideDesktopSteps = listOf(
+                "برای کل ویندوز/مک: در تنظیمات Proxy سیستم، پروکسی HTTP را با IP این گوشی و پورت 10809 فعال کنید.",
+                "فقط برای تلگرام: در Settings > Data and Storage > Proxy Settings یک پروکسی SOCKS5 با IP این گوشی و پورت 10808 اضافه کنید."
+            )
+        )
+
+        private val LAN_EN = LanShareStrings(
+            lanScreenTitle = "Share VPN Over Network",
+            lanTabSetup = "Setup & Status",
+            lanTabGuide = "Step-by-Step Guide",
+            lanToggleTitle = "Share VPN with Other Devices",
+            lanToggleDesc = "Opens Xray's local proxy on your Wi-Fi and Hotspot so other phones, consoles or TVs can use this VPN without installing an app.",
+            lanVpnReadyBanner = "VPN is connected and ready to share",
+            lanVpnOffBanner = "Connect VPN first to start sharing",
+            lanConnectNowBtn = "Connect VPN",
+            lanDetectedIpTitle = "This Phone's Local IP Address",
+            lanHotspotBadge = "Mobile Hotspot",
+            lanWifiBadge = "Wi-Fi Network",
+            lanNoIpDetected = "No Wi-Fi or Hotspot IP detected. Turn on Wi-Fi or Mobile Hotspot and tap Refresh.",
+            lanPortsTitle = "Proxy Ports",
+            lanHttpPortLabel = "HTTP Proxy Port (Recommended)",
+            lanSocksPortLabel = "SOCKS5 Proxy Port",
+            lanRecommendedBadge = "Easiest",
+            lanSecurityWarning = "Security tip: Enable this only on your home Wi-Fi or password-protected Hotspot, and turn it off on public Wi-Fi.",
+            lanClientsTitle = "Connected Devices & Data Usage",
+            lanClientsCountFmt = { n -> "$n connected" },
+            lanNoClientsYet = "No devices connected yet. Once another device sets this proxy and opens any page, its IP and live data usage will appear here.",
+            lanClientActiveBadge = "Connected",
+            lanClientIdleBadge = "Idle",
+            lanTotalSharedLabel = "Total Shared Traffic",
+            lanResetStatsBtn = "Reset Stats",
+            lanGuideIntro = "Share this phone's VPN connection with another phone, iPhone, PlayStation, Smart TV or laptop in 2 minutes:",
+            lanGuideHotspotTitle = "1. Share via Mobile Hotspot (No Router Needed)",
+            lanGuideHotspotSteps = listOf(
+                "Turn on Mobile Hotspot on this phone and connect SourcVPN.",
+                "Enable the \"Share VPN with Other Devices\" switch in the Setup tab.",
+                "Note the Hotspot IP shown above (typically 192.168.43.1) and HTTP Port 10809.",
+                "Connect the second device to this Hotspot and set its Wi-Fi Proxy using the steps below."
+            ),
+            lanGuideAndroidTitle = "2. Connect Another Android Phone",
+            lanGuideAndroidSteps = listOf(
+                "Connect the second Android phone to the same Wi-Fi or this Hotspot.",
+                "Open Wi-Fi Settings on the second phone and tap the gear icon next to the connected network.",
+                "Set Proxy to Manual.",
+                "Enter the IP address above as Hostname, enter 10809 as Port, and tap Save."
+            ),
+            lanGuideIphoneTitle = "3. Connect iPhone / iPad (iOS)",
+            lanGuideIphoneSteps = listOf(
+                "Connect the iPhone to the same Wi-Fi or this Hotspot.",
+                "Go to Settings > Wi-Fi and tap the (i) icon next to the network.",
+                "Scroll down to HTTP Proxy > Configure Proxy > Manual.",
+                "Enter this phone's IP as Server and 10809 as Port (leave Authentication off), then tap Save."
+            ),
+            lanGuideConsoleTitle = "4. Connect PlayStation (PS4 / PS5)",
+            lanGuideConsoleSteps = listOf(
+                "Connect your console and this phone to the same Wi-Fi (or Hotspot).",
+                "Go to Settings > Network > Set Up Internet Connection.",
+                "Choose Custom (or Advanced Settings on PS5) and set Proxy Server to Use.",
+                "Enter this phone's IP as Address and 10809 as Port Number, then test connection."
+            ),
+            lanGuideTvTitle = "5. Connect Smart TV / Android TV",
+            lanGuideTvSteps = listOf(
+                "Connect your TV to the same Wi-Fi or Hotspot.",
+                "Open TV Network Settings and change Proxy to Manual.",
+                "Enter this phone's IP and port 10809, then confirm."
+            ),
+            lanGuideDesktopTitle = "6. Connect Laptop or Telegram",
+            lanGuideDesktopSteps = listOf(
+                "System-wide (Windows/Mac): Enable HTTP Proxy in OS network settings with this IP and port 10809.",
+                "Telegram only: Go to Settings > Data and Storage > Proxy Settings and add a SOCKS5 proxy with this IP and port 10808."
+            )
+        )
+
+        private val LAN_RU = LanShareStrings(
+            lanScreenTitle = "Раздача VPN в локальной сети",
+            lanTabSetup = "Настройка и статус",
+            lanTabGuide = "Пошаговая инструкция",
+            lanToggleTitle = "Раздавать VPN другим устройствам",
+            lanToggleDesc = "Открывает локальный прокси Xray в вашей сети Wi-Fi / Hotspot, чтобы другие устройства работали через VPN без установки приложения.",
+            lanVpnReadyBanner = "VPN подключён и готов к раздаче",
+            lanVpnOffBanner = "Сначала подключите VPN для раздачи",
+            lanConnectNowBtn = "Подключить VPN",
+            lanDetectedIpTitle = "Локальный IP-адрес этого телефона",
+            lanHotspotBadge = "Точка доступа (Hotspot)",
+            lanWifiBadge = "Сеть Wi-Fi",
+            lanNoIpDetected = "IP-адрес Wi-Fi или Hotspot не найден. Включите Wi-Fi или точку доступа и нажмите «Обновить».",
+            lanPortsTitle = "Порты подключения",
+            lanHttpPortLabel = "HTTP-прокси порт (рекомендуется)",
+            lanSocksPortLabel = "SOCKS5-прокси порт",
+            lanRecommendedBadge = "Проще всего",
+            lanSecurityWarning = "Безопасность: включайте только в домашнем Wi-Fi или своей точке доступа с паролем. Выключайте в публичных сетях.",
+            lanClientsTitle = "Подключённые устройства и трафик",
+            lanClientsCountFmt = { n -> "Подключено: $n" },
+            lanNoClientsYet = "Пока никто не подключён. Как только второе устройство укажет этот прокси и откроет любой сайт, его IP и расход трафика появятся здесь.",
+            lanClientActiveBadge = "Подключено",
+            lanClientIdleBadge = "Ожидание",
+            lanTotalSharedLabel = "Всего передано через раздачу",
+            lanResetStatsBtn = "Сбросить",
+            lanGuideIntro = "Поделитесь VPN-соединением этого телефона с другим смартфоном, iPhone, PlayStation или Smart TV за 2 минуты:",
+            lanGuideHotspotTitle = "1. Раздача через точку доступа (без роутера)",
+            lanGuideHotspotSteps = listOf(
+                "Включите точку доступа (Hotspot) на этом телефоне и подключите SourcVPN.",
+                "Активируйте переключатель «Раздавать VPN» во вкладке «Настройка и статус».",
+                "Запомните IP точки доступа выше (обычно 192.168.43.1) и HTTP-порт 10809.",
+                "Подключите второе устройство к вашей точке доступа и пропишите прокси по инструкции ниже."
+            ),
+            lanGuideAndroidTitle = "2. Подключение другого Android-смартфона",
+            lanGuideAndroidSteps = listOf(
+                "Подключите второй телефон к тому же Wi-Fi или к точке доступа.",
+                "Откройте настройки Wi-Fi на втором телефоне и нажмите значок шестерёнки рядом с сетью.",
+                "Выберите Прокси > Вручную (Manual).",
+                "Укажите IP-адрес этого телефона в поле «Имя хоста» и 10809 в поле «Порт», затем сохраните."
+            ),
+            lanGuideIphoneTitle = "3. Подключение iPhone / iPad (iOS)",
+            lanGuideIphoneSteps = listOf(
+                "Подключите iPhone к тому же Wi-Fi или точке доступа.",
+                "Откройте Настройки > Wi-Fi и нажмите (i) рядом с сетью.",
+                "Внизу откройте Настройка прокси > Вручную.",
+                "Введите IP этого телефона в «Сервер» и 10809 в «Порт» (аутентификация выкл), нажмите «Сохранить»."
+            ),
+            lanGuideConsoleTitle = "4. Подключение PlayStation (PS4 / PS5)",
+            lanGuideConsoleSteps = listOf(
+                "Подключите консоль и этот телефон к одному Wi-Fi (или точке доступа).",
+                "Откройте Настройки > Сеть > Установить соединение с Интернетом.",
+                "Выберите «Специальный» (или «Доп. настройки» на PS5) и включите «Прокси-сервер».",
+                "Укажите IP этого телефона и порт 10809, затем проверьте соединение."
+            ),
+            lanGuideTvTitle = "5. Подключение Smart TV / Android TV",
+            lanGuideTvSteps = listOf(
+                "Подключите телевизор к тому же Wi-Fi или точке доступа.",
+                "В настройках сети ТВ выберите Прокси > Вручную.",
+                "Введите IP этого телефона и порт 10809 и сохраните."
+            ),
+            lanGuideDesktopTitle = "6. Ноутбук или Telegram",
+            lanGuideDesktopSteps = listOf(
+                "Для Windows/Mac: укажите HTTP-прокси в настройках сети системы с этим IP и портом 10809.",
+                "Только для Telegram: Настройки > Данные и память > Прокси > добавить SOCKS5 с этим IP и портом 10808."
+            )
         )
     }
 }

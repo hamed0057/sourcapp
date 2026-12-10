@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import com.sourcvpn.app.MainActivity
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.SubscriptionGroup
 import com.sourcvpn.app.data.model.VpnRuntimeStatus
@@ -45,7 +46,48 @@ enum class SourcWidgetStyle(
         sizeBadge = "۴×۱",
         subtitleFa = "طراحی شیشه‌ای گرد و مینیمال با دکمه پاور دایره‌ای (مناسب همه والپیپرها)",
         providerClass = SourcVpnGlassWidgetProvider::class.java
-    )
+    );
+
+    fun localizedTitle(lang: AppLanguage): String = when (lang) {
+        AppLanguage.FA -> titleFa
+        AppLanguage.EN -> when (this) {
+            CLASSIC_BAR -> "Classic Bar"
+            POWER_ORB -> "Minimal Neon Orb"
+            PRO_DASHBOARD -> "Full Dashboard & Quota"
+            FROSTED_GLASS -> "Frosted Glass Pill"
+        }
+        AppLanguage.RU -> when (this) {
+            CLASSIC_BAR -> "Классическая панель"
+            POWER_ORB -> "Неоновая кнопка"
+            PRO_DASHBOARD -> "Полный дашборд"
+            FROSTED_GLASS -> "Стеклянная капсула"
+        }
+    }
+
+    fun localizedSubtitle(lang: AppLanguage): String = when (lang) {
+        AppLanguage.FA -> subtitleFa
+        AppLanguage.EN -> when (this) {
+            CLASSIC_BAR -> "Logo, connection status, active server, remaining traffic & toggle"
+            POWER_ORB -> "Compact square card with a glowing neon power button"
+            PRO_DASHBOARD -> "Status, exit location, ping, quota progress bar & days left"
+            FROSTED_GLASS -> "Translucent rounded capsule with circular power toggle"
+        }
+        AppLanguage.RU -> when (this) {
+            CLASSIC_BAR -> "Логотип, статус, сервер, остаток трафика и кнопка"
+            POWER_ORB -> "Компактная квадратная карточка с неоновой кнопкой"
+            PRO_DASHBOARD -> "Статус, локация, пинг, шкала трафика и дни"
+            FROSTED_GLASS -> "Полупрозрачная капсула с круглой кнопкой питания"
+        }
+    }
+
+    fun localizedSizeBadge(lang: AppLanguage): String = when (lang) {
+        AppLanguage.FA -> sizeBadge
+        else -> when (this) {
+            CLASSIC_BAR, FROSTED_GLASS -> "4×1"
+            POWER_ORB -> "2×2"
+            PRO_DASHBOARD -> "4×2"
+        }
+    }
 }
 
 data class WidgetSnapshot(

@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -56,6 +56,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sourcvpn.app.data.ApnGuideData
+import com.sourcvpn.app.data.model.AppLanguage
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SkyCyan
@@ -69,6 +71,13 @@ fun ApnGuideScreen(
     onToast: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val lang = strings.language
+    fun tr(fa: String, en: String, ru: String): String = when (lang) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
+    }
     val clipboard = LocalClipboardManager.current
     // Automatically pre-select the user's phone brand (Samsung, Xiaomi, Huawei, or Stock Android)
     var selectedBrandId by remember { mutableStateOf(ApnSettingsLauncher.detectBrandGuideId()) }
@@ -78,10 +87,10 @@ fun ApnGuideScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("آموزش تنظیم APN گوشی‌ها", style = MaterialTheme.typography.titleLarge) },
+                title = { Text(strings.apnGuideTitle, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "بازگشت")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -114,7 +123,7 @@ fun ApnGuideScreen(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("باز کردن تنظیمات شبکه موبایل و APN", style = MaterialTheme.typography.labelLarge)
+                Text(tr("باز کردن تنظیمات شبکه موبایل و APN", "Open Mobile Network & APN Settings", "Открыть настройки мобильной сети и APN"), style = MaterialTheme.typography.labelLarge)
             }
 
             // Secondary direct APN attempt button (for ROMs that allow direct APN activity with sub_id)
@@ -127,12 +136,12 @@ fun ApnGuideScreen(
             ) {
                 Icon(Icons.Rounded.SettingsEthernet, null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("تلاش ورود مستقیم به لیست APN سیم‌کارت", style = MaterialTheme.typography.labelMedium)
+                Text(tr("تلاش ورود مستقیم به لیست APN سیم‌کارت", "Open SIM APN List Directly", "Открыть список APN SIM-карты"), style = MaterialTheme.typography.labelMedium)
             }
 
             // Brand Selector Chips (Samsung, Xiaomi, Huawei, Pixel/AOSP)
             Text(
-                text = "برند گوشی خود را انتخاب کنید:",
+                text = tr("برند گوشی خود را انتخاب کنید:", "Select your phone brand:", "Выберите марку телефона:"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -144,10 +153,10 @@ fun ApnGuideScreen(
             ) {
                 ApnGuideData.brandGuides.forEach { guide ->
                     val shortTitle = when (guide.id) {
-                        "samsung" -> "سامسونگ"
-                        "xiaomi" -> "شیائومی / پوکو"
-                        "huawei" -> "هواوی / آنر"
-                        else -> "پیکسل و سایر"
+                        "samsung" -> tr("سامسونگ", "Samsung", "Samsung")
+                        "xiaomi" -> tr("شیائومی / پوکو", "Xiaomi / POCO", "Xiaomi / POCO")
+                        "huawei" -> tr("هواوی / آنر", "Huawei / Honor", "Huawei / Honor")
+                        else -> tr("پیکسل و سایر", "Pixel & Others", "Pixel и другие")
                     }
                     FilterChip(
                         selected = guide.id == selectedBrandId,
@@ -196,7 +205,7 @@ fun ApnGuideScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = JalaliCalendar.toPersianDigits(idx + 1),
+                                    text = strings.formatDigits(idx + 1),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MintEmerald
                                 )
@@ -234,7 +243,11 @@ fun ApnGuideScreen(
 
             // Operator Presets Table
             Text(
-                text = "مقادیر دقیق APN اپراتورهای ایران (با یک لمس کپی کنید):",
+                text = tr(
+                    "مقادیر دقیق APN اپراتورهای ایران (با یک لمس کپی کنید):",
+                    "Iranian Carrier APN Values (tap to copy):",
+                    "Параметры APN операторов (нажмите для копирования):"
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )

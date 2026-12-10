@@ -153,6 +153,8 @@ data class VpnRuntimeStatus(
     val activeSubscriptionId: String? = null,
     val isStaticIpLocked: Boolean = false,
     val verifiedLatencyMs: Int? = null,
+    val exitCountryCode: String? = null,
+    val exitCityRaw: String? = null,
     val exitLocationDisplayFa: String? = null,     // e.g. "🇩🇪 آلمان · فرانکفورت" (Country + City ONLY, no raw IP)
     val exitLocationKey: String? = null,           // e.g. "DE|frankfurt"
     val expectedPinnedLocationFa: String? = null,  // Previous pinned Country + City for Static IP check
@@ -171,6 +173,32 @@ data class VpnRuntimeStatus(
     val isConnected: Boolean
         get() = state == VpnConnectionState.CONNECTED_VERIFIED || state == VpnConnectionState.CONNECTED_NO_TRAFFIC
 }
+
+data class LanConnectedClient(
+    val ip: String,
+    val protocolLabel: String = "HTTP",
+    val activeConnections: Int = 0,
+    val isActiveNow: Boolean = false,
+    val downloadBytes: Long = 0L,
+    val uploadBytes: Long = 0L,
+    val downloadSpeedBps: Long = 0L,
+    val uploadSpeedBps: Long = 0L,
+    val firstSeenMillis: Long = 0L,
+    val lastActiveMillis: Long = 0L
+) {
+    val totalBytes: Long
+        get() = downloadBytes + uploadBytes
+}
+
+data class LanShareRuntimeStats(
+    val isRelayRunning: Boolean = false,
+    val activeClientCount: Int = 0,
+    val totalDownloadBytes: Long = 0L,
+    val totalUploadBytes: Long = 0L,
+    val totalDownloadSpeedBps: Long = 0L,
+    val totalUploadSpeedBps: Long = 0L,
+    val clients: List<LanConnectedClient> = emptyList()
+)
 
 enum class DiagnosticStatus {
     PENDING,
@@ -222,6 +250,8 @@ data class SpeedTestResult(
     val uploadMbps: Double = 0.0,
     val currentGaugeMbps: Double = 0.0,
     val progress: Float = 0f,
+    val exitCountryCode: String? = null,
+    val exitCityRaw: String? = null,
     val exitLocationDisplayFa: String = "",
     val qualityRatingKey: String = "", // "", "EXCELLENT", "GOOD", "FAIR", "WEAK"
     val errorMessageFa: String? = null,

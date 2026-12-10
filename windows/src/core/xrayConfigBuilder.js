@@ -4,7 +4,17 @@ const { resolveXrayRoutingRules } = require('./directBypass');
 
 const LOCAL_SOCKS_PORT = 10808;
 const LOCAL_HTTP_PORT = 10809;
+const INTERNAL_SOCKS_PORT = 10828;
+const INTERNAL_HTTP_PORT = 10829;
 const LOCAL_API_PORT = 10810;
+
+function getInternalSocksPort(settings) {
+  return settings && settings.lanProxyShareEnabled ? INTERNAL_SOCKS_PORT : LOCAL_SOCKS_PORT;
+}
+
+function getInternalHttpPort(settings) {
+  return settings && settings.lanProxyShareEnabled ? INTERNAL_HTTP_PORT : LOCAL_HTTP_PORT;
+}
 
 const PRIVATE_LAN_CIDRS = [
   '10.0.0.0/8',
@@ -384,21 +394,25 @@ function buildWindowsVpnConfig(server, settings, options = {}) {
   const primaryDns = (settings.primaryDns || '1.1.1.1').trim() || '1.1.1.1';
   const secondaryDns = (settings.secondaryDns || '8.8.8.8').trim() || '8.8.8.8';
 
-  const proxyListen = settings.lanProxyShareEnabled ? '0.0.0.0' : '127.0.0.1';
+  // Always bind Xray strictly on 127.0.0.1.
+  // When LAN Sharing is enabled, Xray listens on internal ports (10828/10829) while
+  // LanShareRelay exposes 0.0.0.0:10808/10809 -> 127.0.0.1:10828/10829 to track LAN clients & usage.
+  const socksPort = getInternalSocksPort(settings);
+  const httpPort = getInternalHttpPort(settings);
 
   const inbounds = [
     {
       tag: 'socks',
-      port: LOCAL_SOCKS_PORT,
-      listen: proxyListen,
+      port: socksPort,
+      listen: '127.0.0.1',
       protocol: 'socks',
       settings: { auth: 'noauth', udp: true, userLevel: 8 },
       sniffing: { enabled: true, destOverride: ['http', 'tls', 'quic'], routeOnly: false }
     },
     {
       tag: 'http',
-      port: LOCAL_HTTP_PORT,
-      listen: proxyListen,
+      port: httpPort,
+      listen: '127.0.0.1',
       protocol: 'http',
       settings: { userLevel: 8 },
       sniffing: { enabled: true, destOverride: ['http', 'tls'], routeOnly: false }
@@ -563,7 +577,11 @@ function buildProbeConfig(server, settings, probePort) {
 module.exports = {
   LOCAL_SOCKS_PORT,
   LOCAL_HTTP_PORT,
+  INTERNAL_SOCKS_PORT,
+  INTERNAL_HTTP_PORT,
   LOCAL_API_PORT,
+  getInternalSocksPort,
+  getInternalHttpPort,
   buildWindowsVpnConfig,
   buildProbeConfig
 };

@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   getServerShareQr: (serverId) => ipcRenderer.invoke('get-server-share-qr', serverId),
   getSubShareQr: (subId) => ipcRenderer.invoke('get-sub-share-qr', subId),
   getLanShareInfo: () => ipcRenderer.invoke('get-lan-share-info'),
+  resetLanShareStats: () => ipcRenderer.invoke('reset-lan-share-stats'),
   enableLanFirewall: () => ipcRenderer.invoke('enable-lan-firewall'),
   deleteServer: (serverId) => ipcRenderer.invoke('delete-server', serverId),
   copyText: (text) => ipcRenderer.invoke('copy-text', text),
@@ -41,6 +42,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
 
   onVpnStatus: (cb) => ipcRenderer.on('vpn-status', (_e, d) => cb(d)),
+  onLanShareStats: (cb) => ipcRenderer.on('lan-share-stats', (_e, d) => cb(d)),
   onStateUpdated: (cb) => ipcRenderer.on('state-updated', (_e, d) => cb(d)),
   onXrayLog: (cb) => ipcRenderer.on('xray-log', (_e, line) => cb(line)),
   onXrayLogsCleared: (cb) => ipcRenderer.on('xray-logs-cleared', () => cb()),

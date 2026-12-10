@@ -1,5 +1,6 @@
 package com.sourcvpn.app.vpn
 
+import com.sourcvpn.app.data.model.LanShareRuntimeStats
 import com.sourcvpn.app.data.model.VpnConnectionState
 import com.sourcvpn.app.data.model.VpnRuntimeStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,9 @@ object VpnStateHolder {
     private val _status = MutableStateFlow(VpnRuntimeStatus())
     val status: StateFlow<VpnRuntimeStatus> = _status.asStateFlow()
 
+    private val _lanShareStats = MutableStateFlow(LanShareRuntimeStats())
+    val lanShareStats: StateFlow<LanShareRuntimeStats> = _lanShareStats.asStateFlow()
+
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
 
@@ -24,7 +28,12 @@ object VpnStateHolder {
         _status.update(transform)
     }
 
+    fun updateLanShareStats(stats: LanShareRuntimeStats) {
+        _lanShareStats.value = stats
+    }
+
     fun setDisconnected(errorFa: String? = null) {
+        _lanShareStats.value = LanShareRuntimeStats(isRelayRunning = false)
         _status.value = VpnRuntimeStatus(
             state = if (errorFa != null) VpnConnectionState.ERROR else VpnConnectionState.DISCONNECTED,
             statusDetailFa = errorFa ?: "اتصال برقرار نیست",

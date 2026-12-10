@@ -203,6 +203,8 @@ class SourcVpnService : VpnService() {
                     isStaticIpLocked = staticIpLocked,
                     verifiedLatencyMs = null,
                     exitLocationDisplayFa = null,
+                    exitCountryCode = null,
+                    exitCityRaw = null,
                     exitLocationKey = null,
                     expectedPinnedLocationFa = subSnapshot?.pinnedLocationLabelFa,
                     staticLocationChanged = false,
@@ -245,11 +247,22 @@ class SourcVpnService : VpnService() {
                 coreController = controller
                 controller.startLoop(xrayConfigJson, 0)
 
+                if (settings.lanProxyShareEnabled) {
+                    LanShareProxyRelay.start(
+                        listenHttpPort = XrayConfigBuilder.LOCAL_HTTP_PORT,
+                        targetHttpPort = XrayConfigBuilder.INTERNAL_HTTP_PORT,
+                        listenSocksPort = XrayConfigBuilder.LOCAL_SOCKS_PORT,
+                        targetSocksPort = XrayConfigBuilder.INTERNAL_SOCKS_PORT
+                    )
+                } else {
+                    LanShareProxyRelay.stop()
+                }
+
                 val pfd = establishTunInterface(settings)
                     ?: throw IllegalStateException("ساخت رابط VPN توسط سیستم‌عامل اندروید رد شد. لطفاً دسترسی VPN را تایید کنید.")
                 tunInterface = pfd
 
-                val tproxyConf = writeHevTunnelConfig()
+                val tproxyConf = writeHevTunnelConfig(settings)
                 val started = TProxyService.TProxyStartService(tproxyConf.absolutePath, pfd.fd)
                 if (!started) {
                     throw IllegalStateException("راه‌اندازی تونل ترافیک (tun2socks) با خطا مواجه شد.")
@@ -351,8 +364,9 @@ class SourcVpnService : VpnService() {
         return builder.establish()
     }
 
-    private fun writeHevTunnelConfig(): File {
+    private fun writeHevTunnelConfig(settings: AppSettings): File {
         val confFile = File(filesDir, "hev_socks5_tunnel.yml")
+        val socksPort = XrayConfigBuilder.internalSocksPort(settings)
         // Battery-optimized timeouts to release idle sockets quickly and reduce background memory/radio wakeups
         val yaml = """
             tunnel:
@@ -363,7 +377,7 @@ class SourcVpnService : VpnService() {
               icmp: 'off'
 
             socks5:
-              port: ${XrayConfigBuilder.LOCAL_SOCKS_PORT}
+              port: $socksPort
               address: 127.0.0.1
               udp: 'udp'
 
@@ -461,6 +475,8 @@ class SourcVpnService : VpnService() {
                         state = VpnConnectionState.CONNECTED_VERIFIED,
                         verifiedLatencyMs = if (finalPing > 0) finalPing else it.verifiedLatencyMs,
                         exitLocationDisplayFa = locDisplay,
+                        exitCountryCode = exitLocation?.countryCode,
+                        exitCityRaw = exitLocation?.cityRaw,
                         exitLocationKey = locKey,
                         expectedPinnedLocationFa = expectedLocLabel ?: it.expectedPinnedLocationFa,
                         staticLocationChanged = staticChanged,
@@ -710,6 +726,7 @@ class SourcVpnService : VpnService() {
         statsJob?.cancel()
         reconnectJob?.cancel()
         unregisterNetworkWatcher()
+        LanShareProxyRelay.stop()
 
         try {
             if (TProxyService.TProxyIsRunning()) {
@@ -777,6 +794,7 @@ class SourcVpnService : VpnService() {
         verifyJob?.cancel()
         statsJob?.cancel()
         reconnectJob?.cancel()
+        LanShareProxyRelay.stop()
         try {
             if (TProxyService.TProxyIsRunning()) TProxyService.TProxyStopService()
         } catch (_: Throwable) {

@@ -34,15 +34,47 @@ function gregorianToJalali(gy, gm, gd) {
 }
 
 function formatShamsiDate(epochMs) {
-  if (!epochMs || epochMs <= 0) return 'نامحدود';
+  const lang = getLang();
+  if (!epochMs || epochMs <= 0) {
+    return lang === 'en' ? 'Unlimited' : lang === 'ru' ? 'Бессрочно' : 'نامحدود';
+  }
+  if (lang === 'en') {
+    const d = new Date(epochMs);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  if (lang === 'ru') {
+    const d = new Date(epochMs);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${day}.${m}.${y}`;
+  }
   const d = new Date(epochMs + 3.5 * 3600 * 1000);
   const j = gregorianToJalali(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
   return toFa(`${String(j.year).padStart(4, '0')}/${String(j.month).padStart(2, '0')}/${String(j.day).padStart(2, '0')}`);
 }
 
 function formatRelative(ms) {
-  if (!ms || ms <= 0) return 'به‌روزرسانی نشده';
+  const lang = getLang();
+  if (!ms || ms <= 0) {
+    return lang === 'en' ? 'Not updated' : lang === 'ru' ? 'Не обновлялось' : 'به‌روزرسانی نشده';
+  }
   const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (lang === 'en') {
+    if (diff < 60) return 'Just now';
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return formatShamsiDate(ms);
+  }
+  if (lang === 'ru') {
+    if (diff < 60) return 'Только что';
+    if (diff < 3600) return `${Math.floor(diff / 60)} мин назад`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} ч назад`;
+    return formatShamsiDate(ms);
+  }
   if (diff < 60) return 'لحظاتی پیش';
   if (diff < 3600) return `${toFa(Math.floor(diff / 60))} دقیقه پیش`;
   if (diff < 86400) return `${toFa(Math.floor(diff / 3600))} ساعت پیش`;
@@ -50,6 +82,7 @@ function formatRelative(ms) {
 }
 
 function formatBytesShort(bytes) {
+  const lang = getLang();
   const b = Math.max(0, Number(bytes) || 0);
   const kb = 1024;
   const mb = kb * 1024;
@@ -59,6 +92,20 @@ function formatBytesShort(bytes) {
     const r = Math.round(n * 10) / 10;
     return Math.abs(r - Math.trunc(r)) < 0.05 ? String(Math.trunc(r)) : r.toFixed(1);
   };
+  if (lang === 'en') {
+    if (b >= tb) return `${fmt(b / tb)} TB`;
+    if (b >= gb) return `${fmt(b / gb)} GB`;
+    if (b >= mb) return `${fmt(b / mb)} MB`;
+    if (b >= kb) return `${fmt(b / kb)} KB`;
+    return `${b} B`;
+  }
+  if (lang === 'ru') {
+    if (b >= tb) return `${fmt(b / tb)} ТБ`;
+    if (b >= gb) return `${fmt(b / gb)} ГБ`;
+    if (b >= mb) return `${fmt(b / mb)} МБ`;
+    if (b >= kb) return `${fmt(b / kb)} КБ`;
+    return `${b} Б`;
+  }
   if (b >= tb) return toFa(`${fmt(b / tb)} ترابایت`);
   if (b >= gb) return toFa(`${fmt(b / gb)} گیگ`);
   if (b >= mb) return toFa(`${fmt(b / mb)} مگ`);
@@ -67,22 +114,107 @@ function formatBytesShort(bytes) {
 }
 
 function formatRemainingVolume(up, down, total) {
+  const lang = getLang();
   const used = Math.max(0, up || 0) + Math.max(0, down || 0);
-  if (!total || total <= 0) return used > 0 ? `حجم نامحدود (${formatBytesShort(used)} مصرف‌شده)` : 'حجم نامحدود';
+  if (!total || total <= 0) {
+    if (lang === 'en') return used > 0 ? `Unlimited (${formatBytesShort(used)} used)` : 'Unlimited traffic';
+    if (lang === 'ru') return used > 0 ? `Безлимит (использовано ${formatBytesShort(used)})` : 'Безлимитный трафик';
+    return used > 0 ? `حجم نامحدود (${formatBytesShort(used)} مصرف‌شده)` : 'حجم نامحدود';
+  }
   const rem = Math.max(0, total - used);
+  if (lang === 'en') {
+    if (rem === 0) return `Traffic depleted (of ${formatBytesShort(total)})`;
+    return `${formatBytesShort(rem)} of ${formatBytesShort(total)} left`;
+  }
+  if (lang === 'ru') {
+    if (rem === 0) return `Трафик исчерпан (из ${formatBytesShort(total)})`;
+    return `Осталось ${formatBytesShort(rem)} из ${formatBytesShort(total)}`;
+  }
   if (rem === 0) return `حجم تمام شده (از ${formatBytesShort(total)})`;
   return `${formatBytesShort(rem)} از ${formatBytesShort(total)} باقی مونده`;
 }
 
 function formatRemainingDays(expireSec) {
-  if (!expireSec || expireSec <= 0) return { text: 'مدت نامحدود', expired: false };
+  const lang = getLang();
+  if (!expireSec || expireSec <= 0) {
+    return {
+      text: lang === 'en' ? 'No expiration' : lang === 'ru' ? 'Без срока' : 'مدت نامحدود',
+      expired: false
+    };
+  }
   const diff = expireSec * 1000 - Date.now();
-  if (diff <= 0) return { text: 'منقضی شده', expired: true };
+  if (diff <= 0) {
+    return {
+      text: lang === 'en' ? 'Expired' : lang === 'ru' ? 'Истекла' : 'منقضی شده',
+      expired: true
+    };
+  }
   const hours = Math.floor(diff / 3600000);
   const days = Math.floor(hours / 24);
+  if (lang === 'en') {
+    if (days >= 1) return { text: `${days}d left`, expired: false };
+    if (hours >= 1) return { text: `${hours}h left`, expired: false };
+    return { text: '< 1h left', expired: false };
+  }
+  if (lang === 'ru') {
+    if (days >= 1) return { text: `Осталось ${days} дн.`, expired: false };
+    if (hours >= 1) return { text: `Осталось ${hours} ч.`, expired: false };
+    return { text: 'Менее 1 ч.', expired: false };
+  }
   if (days >= 1) return { text: `${toFa(days)} روز تا پایان`, expired: false };
   if (hours >= 1) return { text: `${toFa(hours)} ساعت تا پایان`, expired: false };
   return { text: 'کمتر از ۱ ساعت تا پایان', expired: false };
+}
+
+const regionNameCache = {};
+function localizedCountryName(code, fallbackFa) {
+  const lang = getLang();
+  if (lang === 'fa') return fallbackFa || '';
+  const upper = String(code || '').trim().toUpperCase();
+  if (!upper || upper === 'UN' || upper.length !== 2) return '';
+  try {
+    if (!regionNameCache[lang]) {
+      regionNameCache[lang] = new Intl.DisplayNames([lang], { type: 'region' });
+    }
+    return regionNameCache[lang].of(upper) || upper;
+  } catch {
+    return upper;
+  }
+}
+
+function localizedExitLocation(code, cityRaw, fallbackFa) {
+  const lang = getLang();
+  if (lang === 'fa') return fallbackFa || '';
+  const cName = localizedCountryName(code, fallbackFa);
+  const city = String(cityRaw || '').trim();
+  if (cName && city) return `${cName} · ${city}`;
+  if (cName) return cName;
+  return fallbackFa || '';
+}
+
+function localizeSubName(sub) {
+  if (!sub) return '';
+  const lang = getLang();
+  const raw = String(sub.name || '').trim();
+  if (lang === 'fa') return raw;
+  if (sub.isStandalone && raw === 'کانفیگ‌های تکی') {
+    return lang === 'ru' ? 'Отдельные конфиги' : 'Standalone Configs';
+  }
+  if (!sub.isCustomName) {
+    if (raw === 'اشتراک من') {
+      return lang === 'ru' ? 'Моя подписка' : 'My Subscription';
+    }
+    if (raw.startsWith('اشتراک ')) {
+      const suffix = raw
+        .slice('اشتراک '.length)
+        .trim()
+        .replace(/[۰-۹]/g, (ch) => String(FA_DIGITS.indexOf(ch)));
+      if (/^\d+$/.test(suffix)) {
+        return lang === 'ru' ? `Подписка ${suffix}` : `Subscription ${suffix}`;
+      }
+    }
+  }
+  return raw;
 }
 
 function formatSpeed(bps) {
@@ -196,6 +328,15 @@ function setRichEmojiText(el, rawText) {
 // --- App State ---
 let appState = { subscriptions: [], servers: [], selectedServerId: null, settings: {} };
 let vpnStatus = { state: 'DISCONNECTED', statusDetailFa: 'اتصال برقرار نیست' };
+let lanShareStats = {
+  isRelayRunning: false,
+  activeClientCount: 0,
+  totalDownloadBytes: 0,
+  totalUploadBytes: 0,
+  totalDownloadSpeedBps: 0,
+  totalUploadSpeedBps: 0,
+  clients: []
+};
 let directPresets = [];
 let logs = [];
 let isAdmin = false;
@@ -341,7 +482,12 @@ function renderHome() {
     document.getElementById('upTotalVal').textContent = formatBytesShort(vpnStatus.sessionUploadBytes);
 
     const locRow = document.getElementById('exitLocRow');
-    if (vpnStatus.exitLocationDisplayFa) {
+    const exitLocText = localizedExitLocation(
+      vpnStatus.exitCountryCode,
+      vpnStatus.exitCityRaw,
+      vpnStatus.exitLocationDisplayFa
+    );
+    if (exitLocText) {
       locRow.classList.remove('hidden');
       const locValEl = document.getElementById('exitLocVal');
       locValEl.textContent = '';
@@ -349,7 +495,7 @@ function renderHome() {
         locValEl.appendChild(createFlagBadgeNode(vpnStatus.exitCountryCode, false));
         locValEl.appendChild(document.createTextNode(' '));
       }
-      locValEl.appendChild(document.createTextNode(vpnStatus.exitLocationDisplayFa));
+      locValEl.appendChild(document.createTextNode(exitLocText));
     } else {
       locRow.classList.add('hidden');
     }
@@ -357,8 +503,14 @@ function renderHome() {
     const driftBox = document.getElementById('staticDriftBox');
     if (vpnStatus.isStaticIpLocked && vpnStatus.staticLocationChanged) {
       driftBox.classList.remove('hidden');
+      const lang = getLang();
+      const prevLoc = vpnStatus.expectedPinnedLocationFa || (lang === 'fa' ? 'نامشخص' : 'Unknown');
       document.getElementById('staticDriftText').textContent =
-        `هشدار تغییر کشور/شهر: موقعیت ثابت قبلی (${vpnStatus.expectedPinnedLocationFa || 'نامشخص'}) بوده است.`;
+        lang === 'en'
+          ? `Location change alert: previous pinned location was (${prevLoc}).`
+          : lang === 'ru'
+            ? `Изменение локации: ранее закреплена (${prevLoc}).`
+            : `هشدار تغییر کشور/شهر: موقعیت ثابت قبلی (${prevLoc}) بوده است.`;
     } else {
       driftBox.classList.add('hidden');
     }
@@ -374,7 +526,7 @@ function renderHome() {
     flagBox.textContent = '';
     flagBox.appendChild(createFlagBadgeNode(srv.countryCode, true));
     setRichEmojiText(document.getElementById('selectedServerName'), srv.name);
-    document.getElementById('selectedServerCountry').textContent = srv.countryNameFa || '';
+    document.getElementById('selectedServerCountry').textContent = localizedCountryName(srv.countryCode, srv.countryNameFa);
     document.getElementById('selectedServerProto').textContent = `${srv.protocol} · ${srv.securitySummary}`;
     document.getElementById('selectedServerStaticChip').classList.toggle('hidden', !sub?.isStaticIp);
     const effPing =
@@ -391,12 +543,12 @@ function renderHome() {
   const subCard = document.getElementById('activeSubCard');
   if (sub && !sub.isStandalone) {
     subCard.classList.remove('hidden');
-    setRichEmojiText(document.getElementById('activeSubName'), sub.name);
-    document.getElementById('activeSubUpdated').textContent = `آخرین به‌روزرسانی: ${formatRelative(sub.lastUpdatedMillis)}`;
+    setRichEmojiText(document.getElementById('activeSubName'), localizeSubName(sub));
+    document.getElementById('activeSubUpdated').textContent = `${t('lastUpdated')} ${formatRelative(sub.lastUpdatedMillis)}`;
     const refreshBtn = document.getElementById('activeSubRefreshBtn');
     const isRef = refreshingSubIds.has(sub.id);
     refreshBtn.disabled = isRef;
-    refreshBtn.textContent = isRef ? 'در حال آپدیت...' : 'آپدیت اشتراک';
+    refreshBtn.textContent = isRef ? t('updatingSub') : t('updateSub');
 
     document.getElementById('activeSubVolumeText').textContent = formatRemainingVolume(
       sub.uploadBytes,
@@ -422,15 +574,114 @@ function renderHome() {
     daysEl.textContent = daysInfo.text;
     daysEl.classList.toggle('expired', daysInfo.expired);
     document.getElementById('activeSubExpiryText').textContent =
-      sub.expireTimestampSeconds > 0 ? `انقضا: ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}` : '';
+      sub.expireTimestampSeconds > 0 ? `${t('expiry')} ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}` : '';
   } else {
     subCard.classList.add('hidden');
   }
 }
 
+function buildServerRowElement(srv, selectedId, allowDelete) {
+  const row = document.createElement('div');
+  row.className = `server-row${srv.id === selectedId ? ' selected' : ''}`;
+  row.onclick = async () => {
+    const res = await window.sourcApi.selectServer(srv.id);
+    if (res.messageFa) showToast(res.messageFa);
+  };
+
+  const flag = document.createElement('div');
+  flag.className = 'srv-flag';
+  flag.appendChild(createFlagBadgeNode(srv.countryCode, true));
+
+  const main = document.createElement('div');
+  main.className = 'srv-main';
+  const nm = document.createElement('div');
+  nm.className = 'srv-name ellipsis';
+  setRichEmojiText(nm, (srv.id === selectedId ? '✓ ' : '') + srv.name);
+  const subRow = document.createElement('div');
+  subRow.className = 'srv-sub';
+  const pr = document.createElement('span');
+  pr.className = 'chip chip-cyan srv-proto-pill';
+  pr.textContent = `${srv.protocol} · ${srv.securitySummary}`;
+  subRow.appendChild(pr);
+  const cLabel = localizedCountryName(srv.countryCode, srv.countryNameFa).trim();
+  if (cLabel && cLabel !== 'نامشخص' && cLabel !== 'سرور بین‌المللی') {
+    const cn = document.createElement('span');
+    cn.className = 'ellipsis';
+    cn.textContent = cLabel;
+    subRow.appendChild(cn);
+  }
+  main.append(nm, subRow);
+
+  const pingBtn = document.createElement('span');
+  pingBtn.className = 'ping-badge';
+  pingBtn.title = getLang() === 'en' ? 'Click to test real ping' : getLang() === 'ru' ? 'Нажмите для теста пинга' : 'کلیک برای تست پینگ واقعی';
+  applyPingBadge(pingBtn, srv.lastPingMs);
+  pingBtn.onclick = async (e) => {
+    e.stopPropagation();
+    pingBtn.textContent = '...';
+    await window.sourcApi.testSingleServer(srv.id);
+  };
+
+  const qrBtn = document.createElement('button');
+  qrBtn.className = 'icon-btn icon-btn-edit';
+  qrBtn.title = t('shareCfgTitle');
+  qrBtn.style.color = 'var(--cyan)';
+  qrBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M14 21h3"/></svg>';
+  qrBtn.onclick = (e) => {
+    e.stopPropagation();
+    openShareConfigDialog(srv);
+  };
+
+  const editBtn = document.createElement('button');
+  editBtn.className = 'icon-btn icon-btn-edit';
+  editBtn.title = getLang() === 'en' ? 'Edit config' : getLang() === 'ru' ? 'Редактировать' : 'ویرایش کانفیگ';
+  editBtn.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+  editBtn.onclick = (e) => {
+    e.stopPropagation();
+    openConfigEditorDialog(srv);
+  };
+
+  const favBtn = document.createElement('button');
+  favBtn.className = `icon-btn${srv.isFavorite ? ' fav-on' : ''}`;
+  favBtn.textContent = srv.isFavorite ? '★' : '☆';
+  favBtn.title = t('onlyFav');
+  favBtn.onclick = async (e) => {
+    e.stopPropagation();
+    await window.sourcApi.toggleFavorite(srv.id);
+  };
+
+  const actGroup = document.createElement('div');
+  actGroup.className = 'srv-actions';
+  actGroup.append(pingBtn, qrBtn, editBtn, favBtn);
+
+  if (allowDelete) {
+    const dBtn = document.createElement('button');
+    dBtn.className = 'icon-btn icon-btn-danger';
+    dBtn.textContent = '✕';
+    dBtn.title = t('subDelete');
+    dBtn.onclick = async (e) => {
+      e.stopPropagation();
+      await window.sourcApi.deleteServer(srv.id);
+    };
+    actGroup.appendChild(dBtn);
+  }
+
+  row.append(flag, main, actGroup);
+  return row;
+}
+
 function renderSubscriptions() {
+  const lang = getLang();
+  const subCount = appState.subscriptions.length;
+  const srvCount = appState.servers.length;
   document.getElementById('subsSummarySubtitle').textContent =
-    `${toFa(appState.subscriptions.length)} اشتراک · ${toFa(appState.servers.length)} سرور`;
+    lang === 'en'
+      ? `${subCount} subscriptions · ${srvCount} servers`
+      : lang === 'ru'
+        ? `${subCount} подписок · ${srvCount} серверов`
+        : `${toFa(subCount)} اشتراک · ${toFa(srvCount)} سرور`;
   document.getElementById('sortPingChip').classList.toggle('active', sortByPing);
   document.getElementById('onlyFavChip').classList.toggle('active', onlyFavorites);
 
@@ -440,22 +691,71 @@ function renderSubscriptions() {
   if (appState.subscriptions.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'card onboarding-card';
-    empty.innerHTML = '<h3>لیست اشتراک‌ها خالی است</h3><p class="muted">لینک اشتراک یا کانفیگ را کپی کرده و «افزودن از کلیپ‌بورد» را بزنید.</p>';
+    const h3 = document.createElement('h3');
+    h3.textContent = t('subsEmptyTitle');
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = t('subsEmptyBody');
+    empty.append(h3, p);
     container.appendChild(empty);
     return;
   }
 
   const selectedId = getSelectedServer()?.id;
   const q = searchQuery.trim().toLowerCase();
+  const standaloneSubIds = new Set(appState.subscriptions.filter((s) => s.isStandalone).map((s) => s.id));
+
+  // Favorites Filter Mode: hide ALL subscription cards and show ONLY favorited configs directly!
+  if (onlyFavorites) {
+    let favServers = appState.servers.filter((s) => s.isFavorite);
+    if (q) {
+      favServers = favServers.filter(
+        (s) =>
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.countryNameFa || '').toLowerCase().includes(q) ||
+          localizedCountryName(s.countryCode, s.countryNameFa).toLowerCase().includes(q) ||
+          (s.protocol || '').toLowerCase().includes(q)
+      );
+    }
+    if (sortByPing) {
+      favServers = [...favServers].sort((a, b) => {
+        const av = a.lastPingMs > 0 ? a.lastPingMs : 999999;
+        const bv = b.lastPingMs > 0 ? b.lastPingMs : 999999;
+        return av - bv;
+      });
+    }
+
+    if (favServers.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'card onboarding-card';
+      const h3 = document.createElement('h3');
+      h3.textContent = t('emptyFavTitle');
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = t('emptyFavBody');
+      empty.append(h3, p);
+      container.appendChild(empty);
+      return;
+    }
+
+    const flatWrap = document.createElement('div');
+    flatWrap.className = 'flat-favorites-list';
+    for (const srv of favServers) {
+      flatWrap.appendChild(buildServerRowElement(srv, selectedId, standaloneSubIds.has(srv.subscriptionId)));
+    }
+    container.appendChild(flatWrap);
+    return;
+  }
 
   for (const sub of appState.subscriptions) {
     const rawServers = appState.servers.filter((s) => s.subscriptionId === sub.id);
-    let list = onlyFavorites ? rawServers.filter((s) => s.isFavorite) : rawServers;
+    let list = rawServers;
     if (q) {
       list = list.filter(
         (s) =>
           (s.name || '').toLowerCase().includes(q) ||
           (s.countryNameFa || '').toLowerCase().includes(q) ||
+          localizedCountryName(s.countryCode, s.countryNameFa).toLowerCase().includes(q) ||
           (s.protocol || '').toLowerCase().includes(q)
       );
     }
@@ -478,18 +778,24 @@ function renderSubscriptions() {
     headRight.className = 'sub-head-right';
     const titleBox = document.createElement('div');
     const titleStrong = document.createElement('strong');
-    setRichEmojiText(titleStrong, sub.name);
+    const displaySubName = localizeSubName(sub);
+    setRichEmojiText(titleStrong, displaySubName);
     titleBox.appendChild(titleStrong);
     if (sub.isStaticIp) {
       const chip = document.createElement('span');
       chip.className = 'chip chip-cyan';
       chip.style.marginInlineStart = '6px';
-      chip.textContent = '🔒 IP ثابت';
+      chip.textContent = `🔒 ${t('staticIp')}`;
       titleBox.appendChild(chip);
     }
     const subMeta = document.createElement('div');
     subMeta.className = 'muted small-label';
-    subMeta.textContent = `${toFa(rawServers.length)} سرور · آخرین آپدیت: ${formatRelative(sub.lastUpdatedMillis)}`;
+    subMeta.textContent =
+      lang === 'en'
+        ? `${rawServers.length} servers · ${t('lastUpdated')} ${formatRelative(sub.lastUpdatedMillis)}`
+        : lang === 'ru'
+          ? `${rawServers.length} серверов · ${t('lastUpdated')} ${formatRelative(sub.lastUpdatedMillis)}`
+          : `${toFa(rawServers.length)} سرور · آخرین آپدیت: ${formatRelative(sub.lastUpdatedMillis)}`;
     titleBox.appendChild(subMeta);
     headRight.appendChild(titleBox);
 
@@ -542,7 +848,13 @@ function renderSubscriptions() {
     delBtn.className = 'btn btn-danger btn-sm';
     delBtn.textContent = t('subDelete');
     delBtn.onclick = async () => {
-      if (confirm(`آیا اشتراک «${sub.name}» و سرورهای آن حذف شود؟`)) {
+      const confirmTxt =
+        lang === 'en'
+          ? `Delete subscription "${displaySubName}" and all its servers?`
+          : lang === 'ru'
+            ? `Удалить подписку «${displaySubName}» и все её серверы?`
+            : `آیا اشتراک «${displaySubName}» و سرورهای آن حذف شود؟`;
+      if (confirm(confirmTxt)) {
         const res = await window.sourcApi.deleteSubscription(sub.id);
         showToast(res.messageFa);
       }
@@ -565,7 +877,7 @@ function renderSubscriptions() {
       dLine.className = `days-text${dInfo.expired ? ' expired' : ''}`;
       dLine.textContent =
         sub.expireTimestampSeconds > 0
-          ? `${dInfo.text} · انقضا ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}`
+          ? `${dInfo.text} · ${t('expiry')} ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}`
           : dInfo.text;
       qBox.appendChild(dLine);
       card.appendChild(qBox);
@@ -576,100 +888,11 @@ function renderSubscriptions() {
     if (list.length === 0) {
       const noRes = document.createElement('div');
       noRes.className = 'muted small-label';
-      noRes.textContent = 'سروری مطابق فیلتر فعلی نیست.';
+      noRes.textContent = t('noServersFilter');
       stack.appendChild(noRes);
     } else {
       for (const srv of list) {
-        const row = document.createElement('div');
-        row.className = `server-row${srv.id === selectedId ? ' selected' : ''}`;
-        row.onclick = async () => {
-          const res = await window.sourcApi.selectServer(srv.id);
-          if (res.messageFa) showToast(res.messageFa);
-        };
-
-        const flag = document.createElement('div');
-        flag.className = 'srv-flag';
-        flag.appendChild(createFlagBadgeNode(srv.countryCode, true));
-
-        const main = document.createElement('div');
-        main.className = 'srv-main';
-        const nm = document.createElement('div');
-        nm.className = 'srv-name ellipsis';
-        setRichEmojiText(nm, (srv.id === selectedId ? '✓ ' : '') + srv.name);
-        const subRow = document.createElement('div');
-        subRow.className = 'srv-sub';
-        const pr = document.createElement('span');
-        pr.className = 'chip chip-cyan srv-proto-pill';
-        pr.textContent = `${srv.protocol} · ${srv.securitySummary}`;
-        subRow.appendChild(pr);
-        const cLabel = String(srv.countryNameFa || '').trim();
-        if (cLabel && cLabel !== 'نامشخص' && cLabel !== 'سرور بین‌المللی') {
-          const cn = document.createElement('span');
-          cn.className = 'ellipsis';
-          cn.textContent = cLabel;
-          subRow.appendChild(cn);
-        }
-        main.append(nm, subRow);
-
-        const pingBtn = document.createElement('span');
-        pingBtn.className = 'ping-badge';
-        pingBtn.title = 'کلیک برای تست پینگ واقعی';
-        applyPingBadge(pingBtn, srv.lastPingMs);
-        pingBtn.onclick = async (e) => {
-          e.stopPropagation();
-          pingBtn.textContent = '...';
-          await window.sourcApi.testSingleServer(srv.id);
-        };
-
-        const qrBtn = document.createElement('button');
-        qrBtn.className = 'icon-btn icon-btn-edit';
-        qrBtn.title = 'اشتراک‌گذاری (QR و کپی لینک)';
-        qrBtn.style.color = 'var(--cyan)';
-        qrBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M14 21h3"/></svg>';
-        qrBtn.onclick = (e) => {
-          e.stopPropagation();
-          openShareConfigDialog(srv);
-        };
-
-        const editBtn = document.createElement('button');
-        editBtn.className = 'icon-btn icon-btn-edit';
-        editBtn.title = 'ویرایش کانفیگ';
-        editBtn.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
-        editBtn.onclick = (e) => {
-          e.stopPropagation();
-          openConfigEditorDialog(srv);
-        };
-
-        const favBtn = document.createElement('button');
-        favBtn.className = `icon-btn${srv.isFavorite ? ' fav-on' : ''}`;
-        favBtn.textContent = srv.isFavorite ? '★' : '☆';
-        favBtn.title = 'علاقه‌مندی';
-        favBtn.onclick = async (e) => {
-          e.stopPropagation();
-          await window.sourcApi.toggleFavorite(srv.id);
-        };
-
-        const actGroup = document.createElement('div');
-        actGroup.className = 'srv-actions';
-        actGroup.append(pingBtn, qrBtn, editBtn, favBtn);
-
-        if (sub.isStandalone) {
-          const dBtn = document.createElement('button');
-          dBtn.className = 'icon-btn icon-btn-danger';
-          dBtn.textContent = '✕';
-          dBtn.title = 'حذف کانفیگ';
-          dBtn.onclick = async (e) => {
-            e.stopPropagation();
-            await window.sourcApi.deleteServer(srv.id);
-          };
-          actGroup.appendChild(dBtn);
-        }
-
-        row.append(flag, main, actGroup);
-
-        stack.appendChild(row);
+        stack.appendChild(buildServerRowElement(srv, selectedId, sub.isStandalone));
       }
     }
     card.appendChild(stack);
@@ -749,8 +972,101 @@ function renderSettings() {
   const lanCheck = document.getElementById('settingLanShare');
   if (lanCheck) lanCheck.checked = Boolean(s.lanProxyShareEnabled);
   const lanBadge = document.getElementById('lanShareStatusBadge');
-  if (lanBadge) lanBadge.classList.toggle('hidden', !s.lanProxyShareEnabled);
+  if (lanBadge) {
+    lanBadge.classList.toggle('hidden', !s.lanProxyShareEnabled);
+    lanBadge.textContent = t('onBadge');
+  }
   renderLanGuide();
+  renderLanClients();
+}
+
+function renderLanClients() {
+  const section = document.getElementById('lanClientsSection');
+  const badge = document.getElementById('lanClientsCountBadge');
+  const totalStrip = document.getElementById('lanTotalStrip');
+  const totalDownEl = document.getElementById('lanTotalDown');
+  const totalUpEl = document.getElementById('lanTotalUp');
+  const listEl = document.getElementById('lanClientsList');
+  if (!section || !listEl) return;
+
+  const enabled = Boolean(appState.settings?.lanProxyShareEnabled);
+  const stats = lanShareStats || {};
+  const clients = Array.isArray(stats.clients) ? stats.clients : [];
+  const activeCount = Number(stats.activeClientCount || 0);
+  const visible = enabled || clients.length > 0;
+
+  section.classList.toggle('hidden', !visible);
+  section.classList.toggle('has-active', activeCount > 0);
+  if (!visible) return;
+
+  const lang = getLang();
+  if (badge) {
+    badge.className = `chip ${activeCount > 0 ? 'chip-emerald' : 'chip-cyan'}`;
+    badge.textContent =
+      lang === 'en'
+        ? `${activeCount} connected`
+        : lang === 'ru'
+          ? `Подключено: ${activeCount}`
+          : `${toFa(activeCount)} دستگاه متصل`;
+  }
+
+  const hasTotals = clients.length > 0 || (stats.totalDownloadBytes || 0) > 0 || (stats.totalUploadBytes || 0) > 0;
+  if (totalStrip) totalStrip.classList.toggle('hidden', !hasTotals);
+  if (hasTotals) {
+    if (totalDownEl) {
+      const spd = stats.totalDownloadSpeedBps > 0 ? ` (${formatSpeed(stats.totalDownloadSpeedBps)})` : '';
+      totalDownEl.textContent = `↓ ${formatBytesShort(stats.totalDownloadBytes || 0)}${spd}`;
+    }
+    if (totalUpEl) {
+      const spd = stats.totalUploadSpeedBps > 0 ? ` (${formatSpeed(stats.totalUploadSpeedBps)})` : '';
+      totalUpEl.textContent = `↑ ${formatBytesShort(stats.totalUploadBytes || 0)}${spd}`;
+    }
+  }
+
+  listEl.textContent = '';
+  if (clients.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'muted small-label';
+    p.style.margin = '0';
+    p.textContent = t('lanNoClientsYet');
+    listEl.appendChild(p);
+    return;
+  }
+
+  for (const client of clients) {
+    const row = document.createElement('div');
+    row.className = `lan-client-row${client.isActiveNow ? ' active' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'lan-client-top';
+    const dot = document.createElement('span');
+    dot.className = 'lan-client-dot';
+    const ipEl = document.createElement('span');
+    ipEl.className = 'lan-client-ip';
+    ipEl.textContent = client.ip;
+    const protoEl = document.createElement('span');
+    protoEl.className = 'chip chip-cyan';
+    protoEl.textContent = client.protocolLabel || 'HTTP';
+    const stateEl = document.createElement('span');
+    stateEl.className = `chip ${client.isActiveNow ? 'chip-emerald' : ''}`;
+    stateEl.textContent = client.isActiveNow ? t('lanClientActive') : t('lanClientIdle');
+    top.append(dot, ipEl, protoEl, stateEl);
+
+    const usage = document.createElement('div');
+    usage.className = 'lan-client-usage';
+    const downSpan = document.createElement('span');
+    downSpan.className = 'lan-stat-down';
+    const dSpd = client.downloadSpeedBps > 0 ? ` · ${formatSpeed(client.downloadSpeedBps)}` : '';
+    downSpan.textContent = `↓ ${formatBytesShort(client.downloadBytes || 0)}${dSpd}`;
+    const upSpan = document.createElement('span');
+    upSpan.className = 'lan-stat-up';
+    const uSpd = client.uploadSpeedBps > 0 ? ` · ${formatSpeed(client.uploadSpeedBps)}` : '';
+    upSpan.textContent = `↑ ${formatBytesShort(client.uploadBytes || 0)}${uSpd}`;
+    usage.append(downSpan, upSpan);
+
+    row.append(top, usage);
+    listEl.appendChild(row);
+  }
 }
 
 function renderLanGuide() {
@@ -779,6 +1095,10 @@ async function refreshLanShareInfo() {
   if (!listEl) return;
   try {
     const info = await window.sourcApi.getLanShareInfo();
+    if (info && info.stats) {
+      lanShareStats = info.stats;
+      renderLanClients();
+    }
     listEl.textContent = '';
     const ips = info?.ips || [];
     if (ips.length === 0) {
@@ -929,17 +1249,34 @@ function findPendingQuotaAlert() {
     const cycleKey = `${sub.id}|${sub.expireTimestampSeconds || 0}|${sub.totalBytes || 0}`;
     if (dismissedKeys.has(cycleKey)) continue;
 
+    const lang = getLang();
     const reasons = [];
     if (sub.expireTimestampSeconds > 0) {
       const diffMs = sub.expireTimestampSeconds * 1000 - now;
       if (diffMs <= 0) {
-        reasons.push('مهلت زمانی اشتراک به پایان رسیده است.');
+        reasons.push(
+          lang === 'en'
+            ? 'This subscription has expired.'
+            : lang === 'ru'
+              ? 'Срок действия подписки истёк.'
+              : 'مهلت زمانی اشتراک به پایان رسیده است.'
+        );
       } else if (diffMs <= TWO_DAYS_MS) {
         const hours = Math.floor(diffMs / 3600000);
         const days = Math.floor(hours / 24);
-        if (days >= 1) reasons.push(`فقط ${toFa(days)} روز تا پایان اشتراک باقی مانده است.`);
-        else if (hours >= 1) reasons.push(`فقط ${toFa(hours)} ساعت تا پایان اشتراک باقی مانده است.`);
-        else reasons.push('کمتر از ۱ ساعت تا پایان اشتراک باقی مانده است.');
+        if (lang === 'en') {
+          if (days >= 1) reasons.push(`Only ${days} day(s) left before expiration.`);
+          else if (hours >= 1) reasons.push(`Only ${hours} hour(s) left before expiration.`);
+          else reasons.push('Less than 1 hour left before expiration.');
+        } else if (lang === 'ru') {
+          if (days >= 1) reasons.push(`До окончания подписки осталось ${days} дн.`);
+          else if (hours >= 1) reasons.push(`До окончания подписки осталось ${hours} ч.`);
+          else reasons.push('До окончания подписки осталось менее 1 часа.');
+        } else {
+          if (days >= 1) reasons.push(`فقط ${toFa(days)} روز تا پایان اشتراک باقی مانده است.`);
+          else if (hours >= 1) reasons.push(`فقط ${toFa(hours)} ساعت تا پایان اشتراک باقی مانده است.`);
+          else reasons.push('کمتر از ۱ ساعت تا پایان اشتراک باقی مانده است.');
+        }
       }
     }
 
@@ -949,7 +1286,17 @@ function findPendingQuotaAlert() {
       const ratio = rem / sub.totalBytes;
       if (ratio <= 0.15) {
         if (rem <= 0) {
-          reasons.push('حجم این اشتراک به پایان رسیده است.');
+          reasons.push(
+            lang === 'en'
+              ? 'Traffic quota has been depleted.'
+              : lang === 'ru'
+                ? 'Трафик подписки полностью израсходован.'
+                : 'حجم این اشتراک به پایان رسیده است.'
+          );
+        } else if (lang === 'en') {
+          reasons.push(`Only ${formatBytesShort(rem)} of ${formatBytesShort(sub.totalBytes)} traffic remaining.`);
+        } else if (lang === 'ru') {
+          reasons.push(`Осталось всего ${formatBytesShort(rem)} из ${formatBytesShort(sub.totalBytes)} трафика.`);
         } else {
           reasons.push(`فقط ${formatBytesShort(rem)} از ${formatBytesShort(sub.totalBytes)} حجم اشتراک باقی مانده است.`);
         }
@@ -957,7 +1304,7 @@ function findPendingQuotaAlert() {
     }
 
     if (reasons.length > 0) {
-      return { subId: sub.id, subName: sub.name, cycleKey, reasons };
+      return { subId: sub.id, subName: localizeSubName(sub), cycleKey, reasons };
     }
   }
   return null;
@@ -971,8 +1318,15 @@ function checkAndShowQuotaAlert() {
   if (!alert) return;
 
   activeQuotaAlert = alert;
+  const lang = getLang();
   const titleEl = document.getElementById('quotaAlertSubTitle');
-  setRichEmojiText(titleEl, `اشتراک «${alert.subName}» رو به اتمام است`);
+  const subTitleTxt =
+    lang === 'en'
+      ? `Subscription "${alert.subName}" is running low`
+      : lang === 'ru'
+        ? `Подписка «${alert.subName}» заканчивается`
+        : `اشتراک «${alert.subName}» رو به اتمام است`;
+  setRichEmojiText(titleEl, subTitleTxt);
   const listEl = document.getElementById('quotaAlertReasons');
   listEl.textContent = '';
   for (const r of alert.reasons) {
@@ -988,11 +1342,20 @@ function showUpdateDialog(info) {
   pendingUpdateInfo = info;
   const dlg = document.getElementById('updateAlertDialog');
   if (!dlg || dlg.open) return;
-  document.getElementById('updateAlertTitle').textContent = 'نسخه جدید SourcVPN منتشر شد';
+  const lang = getLang();
+  document.getElementById('updateAlertTitle').textContent = t('updateTitle');
   document.getElementById('updateAlertVersionSub').textContent =
-    `نسخه جدید: v${info.latestVersion}  ·  نسخه فعلی: v${info.currentVersion}`;
+    lang === 'en'
+      ? `Latest: v${info.latestVersion}  ·  Installed: v${info.currentVersion}`
+      : lang === 'ru'
+        ? `Новая: v${info.latestVersion}  ·  Установлена: v${info.currentVersion}`
+        : `نسخه جدید: v${info.latestVersion}  ·  نسخه فعلی: v${info.currentVersion}`;
   document.getElementById('updateAlertBody').textContent =
-    `نسخه v${info.latestVersion} هم‌اکنون در گیت‌هاب در دسترس است. برای دریافت آخرین بهبودها و رفع باگ‌ها، نسخه جدید را دانلود و نصب کنید.`;
+    lang === 'en'
+      ? `SourcVPN v${info.latestVersion} is now available on GitHub Releases with the latest improvements and fixes.`
+      : lang === 'ru'
+        ? `SourcVPN v${info.latestVersion} доступна в GitHub Releases с последними улучшениями и исправлениями.`
+        : `نسخه v${info.latestVersion} هم‌اکنون در گیت‌هاب در دسترس است. برای دریافت آخرین بهبودها و رفع باگ‌ها، نسخه جدید را دانلود و نصب کنید.`;
   dlg.showModal();
 }
 
@@ -1388,6 +1751,12 @@ function bindEvents() {
   }
   const lanRefreshBtn = document.getElementById('lanRefreshIpsBtn');
   if (lanRefreshBtn) lanRefreshBtn.onclick = () => refreshLanShareInfo();
+  const lanResetBtn = document.getElementById('lanResetStatsBtn');
+  if (lanResetBtn) {
+    lanResetBtn.onclick = async () => {
+      await window.sourcApi.resetLanShareStats();
+    };
+  }
   const lanFwBtn = document.getElementById('lanFirewallBtn');
   if (lanFwBtn) {
     lanFwBtn.onclick = async () => {
@@ -1405,7 +1774,7 @@ function bindEvents() {
   if (checkUpdatesBtn) {
     checkUpdatesBtn.onclick = async () => {
       checkUpdatesBtn.disabled = true;
-      checkUpdatesBtn.textContent = 'در حال بررسی...';
+      checkUpdatesBtn.textContent = t('checkingUpdates');
       try {
         const res = await window.sourcApi.checkForUpdates(true);
         if (res && !res.hasUpdate && res.messageFa) {
@@ -1413,7 +1782,7 @@ function bindEvents() {
         }
       } finally {
         checkUpdatesBtn.disabled = false;
-        checkUpdatesBtn.textContent = 'بررسی بروزرسانی';
+        checkUpdatesBtn.textContent = t('checkUpdatesBtn');
       }
     };
   }
@@ -1466,6 +1835,11 @@ window.sourcApi.onVpnStatus((st) => {
   renderHome();
 });
 
+window.sourcApi.onLanShareStats((stats) => {
+  lanShareStats = stats || lanShareStats;
+  renderLanClients();
+});
+
 window.sourcApi.onXrayLog((line) => {
   logs.push(line);
   if (logs.length > 300) logs = logs.slice(-300);
@@ -1494,7 +1868,16 @@ window.sourcApi.onWindowMaximized((isMax) => {
 
 window.sourcApi.onTestAllProgress(({ active, done, total }) => {
   const btn = document.getElementById('testAllBtn');
-  btn.textContent = active ? `تست ${toFa(done)} / ${toFa(total)} (لغو)` : 'تست پینگ همه';
+  const lang = getLang();
+  if (!active) {
+    btn.textContent = t('testAll');
+  } else if (lang === 'en') {
+    btn.textContent = `Testing ${done} / ${total} (Cancel)`;
+  } else if (lang === 'ru') {
+    btn.textContent = `Тест ${done} / ${total} (Отмена)`;
+  } else {
+    btn.textContent = `تست ${toFa(done)} / ${toFa(total)} (لغو)`;
+  }
 });
 
 window.sourcApi.onSpeedTestUpdate((res) => {
@@ -1580,6 +1963,7 @@ setInterval(() => {
   const boot = await window.sourcApi.getBootstrap();
   appState = boot.state;
   vpnStatus = boot.vpnStatus;
+  if (boot.lanShareStats) lanShareStats = boot.lanShareStats;
   directPresets = boot.directPresets || [];
   logs = boot.logs || [];
   isAdmin = Boolean(boot.isAdmin);

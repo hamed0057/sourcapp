@@ -54,14 +54,15 @@ object DiagnosticsEngine {
             JalaliCalendar.formatRemainingVolumeSentence(
                 subscription.uploadBytes,
                 subscription.downloadBytes,
-                subscription.totalBytes
+                subscription.totalBytes,
+                lang
             )
         } else {
             tr(lang, "کانفیگ تکی", "Standalone config", "Отдельный конфиг")
         }
         val subExpiry = if (subscription != null && !subscription.isStandalone) {
-            val rem = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds)
-            val date = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L)
+            val rem = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds, language = lang)
+            val date = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L, lang)
             if (subscription.expireTimestampSeconds > 0L) "$rem ($date)" else rem
         } else {
             "—"
@@ -604,18 +605,21 @@ object DiagnosticsEngine {
             val locInfo = ExitLocationResolver.resolve(viaLocalProxy = true)
             if (locInfo != null) {
                 val rtt = (System.currentTimeMillis() - start).toInt().coerceAtLeast(1)
+                val locDisplay = ExitLocationResolver.formatLocalizedExitLocation(
+                    locInfo.countryCode, locInfo.cityRaw, locInfo.displayFa, lang
+                )
                 return DiagnosticStepResult(
                     id = "traffic_pass",
                     titleFa = title,
                     status = DiagnosticStatus.PASSED,
                     summaryFa = tr(
                         lang,
-                        "ترافیک با موفقیت از سرور عبور می‌کند · موقعیت: ${locInfo.displayFa} (${digits(lang, rtt)} ms).",
-                        "Traffic passes smoothly · Exit: ${locInfo.displayFa} (${rtt} ms).",
-                        "Трафик проходит успешно · Локация: ${locInfo.displayFa} (${rtt} ms)."
+                        "ترافیک با موفقیت از سرور عبور می‌کند · موقعیت: $locDisplay (${digits(lang, rtt)} ms).",
+                        "Traffic passes smoothly · Exit: $locDisplay (${rtt} ms).",
+                        "Трафик проходит успешно · Локация: $locDisplay (${rtt} ms)."
                     ),
                     technicalDetail = "Live proxy OK, Location=${locInfo.countryCode}/${locInfo.cityRaw}, RTT=${rtt}ms"
-                ) to locInfo.displayFa
+                ) to locDisplay
             }
         }
 

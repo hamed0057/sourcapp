@@ -2,12 +2,14 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
 const parser = require('../src/core/configParser');
 const builder = require('../src/core/xrayConfigBuilder');
+const { LanShareRelay } = require('../src/core/lanShareRelay');
 const jalali = require('../src/core/jalali');
 const updateChecker = require('../src/core/updateChecker');
 const { evaluateQualityRating } = require('../src/core/speedTest');
@@ -126,18 +128,74 @@ assert.strictEqual(updateChecker.isNewerVersion('v3.5.0', '3.5.0'), false);
 assert.strictEqual(updateChecker.isNewerVersion('v3.4.9', '3.5.0'), false);
 console.log('  [PASS] URI Serializer round-trip, UTF-8 QR SVG & GitHub semver checker');
 
-// 7. v3.6.0 features: LAN Proxy Share 0.0.0.0 bind, LAN IP detector, Speed Quality Rating, Default language
+// 7. v3.6.1 features: Internal loopback Xray ports for metered LAN relay, LAN IP detector, Speed Quality Rating
 assert.strictEqual(DEFAULT_SETTINGS.lanProxyShareEnabled, false, 'LAN proxy share must default to false');
 assert.strictEqual(DEFAULT_SETTINGS.language, 'fa', 'Default language must be fa');
+const defaultCfg = builder.buildWindowsVpnConfig(plainVlessSrv, { ...DEFAULT_SETTINGS, lanProxyShareEnabled: false });
+assert.strictEqual(defaultCfg.inbounds[0].listen, '127.0.0.1');
+assert.strictEqual(defaultCfg.inbounds[0].port, builder.LOCAL_SOCKS_PORT);
+assert.strictEqual(defaultCfg.inbounds[1].port, builder.LOCAL_HTTP_PORT);
+
 const lanCfg = builder.buildWindowsVpnConfig(plainVlessSrv, { ...DEFAULT_SETTINGS, lanProxyShareEnabled: true });
-assert.strictEqual(lanCfg.inbounds[0].listen, '0.0.0.0');
-assert.strictEqual(lanCfg.inbounds[1].listen, '0.0.0.0');
-verifyWithXrayCore('LAN Proxy Share (0.0.0.0 bind)', lanCfg, XRAY_X64);
+assert.strictEqual(lanCfg.inbounds[0].listen, '127.0.0.1');
+assert.strictEqual(lanCfg.inbounds[0].port, builder.INTERNAL_SOCKS_PORT);
+assert.strictEqual(lanCfg.inbounds[1].listen, '127.0.0.1');
+assert.strictEqual(lanCfg.inbounds[1].port, builder.INTERNAL_HTTP_PORT);
+verifyWithXrayCore('LAN Proxy Share (internal loopback ports 10828/10829)', lanCfg, XRAY_X64);
 assert.ok(Array.isArray(windowsProxy.detectLocalLanAddresses()), 'detectLocalLanAddresses must return array');
 assert.strictEqual(evaluateQualityRating(40, 120, 20), 'EXCELLENT');
 assert.strictEqual(evaluateQualityRating(15, 290, 45), 'GOOD');
 assert.strictEqual(evaluateQualityRating(5, 450, 90), 'FAIR');
 assert.strictEqual(evaluateQualityRating(1.5, 700, 150), 'WEAK');
-console.log('  [PASS] v3.6.0 LAN Proxy Share (0.0.0.0), LAN IP detector & Speed Quality Rating');
+console.log('  [PASS] v3.6.1 LAN Proxy Share ports, LAN IP detector & Speed Quality Rating');
 
-console.log('ALL WINDOWS CORE & XRAY (x64 + ia32) TESTS PASSED!');
+// 8. Metered LAN Share Relay live TCP forwarding & byte metering test
+(async () => {
+  const echoSrv = net.createServer((sock) => {
+    sock.once('data', () => {
+      sock.end(Buffer.alloc(300, 0x42));
+    });
+  });
+  await new Promise((resolve) => echoSrv.listen(0, '127.0.0.1', resolve));
+  const echoPort = echoSrv.address().port;
+
+  const relay = new LanShareRelay();
+  try {
+    const started = await relay.start(0, echoPort, 0, echoPort, { meterLoopbackForTest: true });
+    assert.strictEqual(started.ok, true, 'LanShareRelay failed to start');
+
+    const received = await new Promise((resolve, reject) => {
+      const chunks = [];
+      const client = net.createConnection({ host: '127.0.0.1', port: started.httpPort }, () => {
+        client.end(Buffer.alloc(150, 0x41));
+      });
+      client.on('data', (c) => chunks.push(c));
+      client.on('end', () => resolve(Buffer.concat(chunks)));
+      client.on('error', reject);
+    });
+
+    assert.strictEqual(received.length, 300, 'Expected 300 echoed bytes');
+    await new Promise((r) => setTimeout(r, 150));
+
+    const stats = relay.getStats();
+    assert.strictEqual(stats.isRelayRunning, true);
+    assert.strictEqual(stats.clients.length, 1);
+    assert.strictEqual(stats.clients[0].ip, '127.0.0.1');
+    assert.strictEqual(stats.clients[0].protocolLabel, 'HTTP');
+    assert.strictEqual(stats.totalUploadBytes, 150);
+    assert.strictEqual(stats.totalDownloadBytes, 300);
+
+    relay.resetStats();
+    const afterReset = relay.getStats();
+    assert.strictEqual(afterReset.totalUploadBytes, 0);
+    assert.strictEqual(afterReset.totalDownloadBytes, 0);
+    console.log('  [PASS] v3.6.1 Metered LAN Share Relay (TCP pipe, client IP, exact upload/download bytes & reset)');
+    console.log('ALL WINDOWS CORE & XRAY (x64 + ia32) TESTS PASSED!');
+  } finally {
+    await relay.stop();
+    await new Promise((resolve) => echoSrv.close(resolve));
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

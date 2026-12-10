@@ -24,6 +24,14 @@ object XrayConfigBuilder {
 
     const val LOCAL_SOCKS_PORT = 10808
     const val LOCAL_HTTP_PORT = 10809
+    const val INTERNAL_SOCKS_PORT = 10828
+    const val INTERNAL_HTTP_PORT = 10829
+
+    fun internalSocksPort(settings: AppSettings): Int =
+        if (settings.lanProxyShareEnabled) INTERNAL_SOCKS_PORT else LOCAL_SOCKS_PORT
+
+    fun internalHttpPort(settings: AppSettings): Int =
+        if (settings.lanProxyShareEnabled) INTERNAL_HTTP_PORT else LOCAL_HTTP_PORT
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
@@ -72,13 +80,16 @@ object XrayConfigBuilder {
             })
         })
 
-        // Inbounds: Local SOCKS5 (consumed by hev-socks5-tunnel) + Local HTTP (for speedtest, sub refresh, traffic verify & optional LAN Share)
-        val proxyListenAddr = if (settings.lanProxyShareEnabled) "0.0.0.0" else "127.0.0.1"
+        // Inbounds: Always listen strictly on 127.0.0.1.
+        // When LAN Share is enabled, Xray listens on internal loopback ports (10828/10829) while
+        // LanShareProxyRelay binds 0.0.0.0:10808/10809 -> 127.0.0.1:10828/10829 to meter LAN clients & usage!
+        val socksPort = internalSocksPort(settings)
+        val httpPort = internalHttpPort(settings)
         root.add("inbounds", JsonArray().apply {
             add(JsonObject().apply {
                 addProperty("tag", "socks")
-                addProperty("port", LOCAL_SOCKS_PORT)
-                addProperty("listen", proxyListenAddr)
+                addProperty("port", socksPort)
+                addProperty("listen", "127.0.0.1")
                 addProperty("protocol", "socks")
                 add("settings", JsonObject().apply {
                     addProperty("auth", "noauth")
@@ -97,8 +108,8 @@ object XrayConfigBuilder {
             })
             add(JsonObject().apply {
                 addProperty("tag", "http")
-                addProperty("port", LOCAL_HTTP_PORT)
-                addProperty("listen", proxyListenAddr)
+                addProperty("port", httpPort)
+                addProperty("listen", "127.0.0.1")
                 addProperty("protocol", "http")
                 add("settings", JsonObject().apply {
                     addProperty("userLevel", 8)

@@ -102,7 +102,7 @@
         <div class="sidebar-footer">
           <div id="adminBadge" class="admin-pill hidden" data-i18n="adminReady">دسترسی مدیر فعال · TUN آماده</div>
           <div class="version-line">
-            <span id="appVersionLabel">v3.6.0</span>
+            <span id="appVersionLabel">v3.6.1</span>
             <span>·</span>
             <span id="xrayVersionLabel">Xray-core</span>
           </div>
@@ -435,7 +435,7 @@
                 <div class="acc-head-info">
                   <div class="acc-title-row">
                     <strong data-i18n="accLanTitle">اشتراک‌گذاری VPN روی Wi-Fi و هات‌اسپات (LAN)</strong>
-                    <span id="lanShareStatusBadge" class="chip chip-emerald hidden">ON</span>
+                    <span id="lanShareStatusBadge" class="chip chip-emerald hidden" data-i18n="onBadge">روشن</span>
                   </div>
                   <span class="muted small-label" data-i18n="accLanSub">اشتراک VPN ویندوز روی گوشی اندروید، آیفون، پلی‌استیشن و تلویزیون</span>
                 </div>
@@ -463,6 +463,24 @@
                       <button id="lanRefreshIpsBtn" type="button" class="btn btn-outline btn-sm" data-i18n="lanRefreshIps">بروزرسانی IP</button>
                       <button id="lanFirewallBtn" type="button" class="btn btn-tonal btn-sm" data-i18n="lanFirewallBtn">باز کردن پورت در فایروال ویندوز</button>
                     </div>
+                  </div>
+
+                  <div id="lanClientsSection" class="lan-clients-box hidden">
+                    <div class="lan-clients-head">
+                      <strong data-i18n="lanClientsTitle">دستگاه‌های متصل و میزان مصرف</strong>
+                      <span id="lanClientsCountBadge" class="chip chip-cyan">0</span>
+                    </div>
+                    <div id="lanTotalStrip" class="lan-total-strip hidden">
+                      <div class="lan-total-top">
+                        <span class="muted small-label" data-i18n="lanTotalShared">مجموع مصرف اشتراک‌گذاری‌شده</span>
+                        <button id="lanResetStatsBtn" type="button" class="btn btn-outline btn-sm" data-i18n="lanResetStats">صفر کردن آمار</button>
+                      </div>
+                      <div class="lan-total-nums">
+                        <span id="lanTotalDown" class="lan-stat-down">↓ 0 B</span>
+                        <span id="lanTotalUp" class="lan-stat-up">↑ 0 B</span>
+                      </div>
+                    </div>
+                    <div id="lanClientsList" class="lan-clients-list"></div>
                   </div>
 
                   <div id="lanIpList" class="lan-ip-list"></div>
@@ -922,15 +940,15 @@
           </svg>
         </span>
         <div>
-          <h3>یادآوری پایان اشتراک</h3>
+          <h3 data-i18n="quotaTitle">یادآوری پایان اشتراک</h3>
           <p id="quotaAlertSubTitle" class="muted small-label"></p>
         </div>
       </div>
       <div id="quotaAlertReasons" class="quota-alert-reasons"></div>
-      <p class="quota-alert-note">برای تمدید اشتراک، لطفاً به کسی که اشتراک را از او خریداری کرده‌اید مراجعه کنید.</p>
+      <p class="quota-alert-note" data-i18n="quotaNote">برای تمدید اشتراک، لطفاً به کسی که اشتراک را از او خریداری کرده‌اید مراجعه کنید.</p>
       <div class="modal-actions">
-        <button id="quotaAlertRemindLaterBtn" type="button" class="btn btn-primary btn-sm">بعداً یادآوری کن</button>
-        <button id="quotaAlertDontShowBtn" type="button" class="btn btn-outline btn-sm">متوجه شدم، دوباره نشان نده</button>
+        <button id="quotaAlertRemindLaterBtn" type="button" class="btn btn-primary btn-sm" data-i18n="quotaLater">بعداً یادآوری کن</button>
+        <button id="quotaAlertDontShowBtn" type="button" class="btn btn-outline btn-sm" data-i18n="quotaNever">متوجه شدم، دوباره نشان نده</button>
       </div>
     </form>
   </dialog>
@@ -953,9 +971,9 @@
       </div>
       <p id="updateAlertBody" class="quota-alert-note"></p>
       <div class="modal-actions">
-        <button id="updateDownloadBtn" type="button" class="btn btn-primary btn-sm">دانلود نسخه جدید</button>
-        <button id="updateLaterBtn" type="submit" class="btn btn-outline btn-sm">فعلاً نه</button>
-        <button id="updateIgnoreBtn" type="button" class="btn btn-outline btn-sm">نادیده گرفتن این نسخه</button>
+        <button id="updateDownloadBtn" type="button" class="btn btn-primary btn-sm" data-i18n="updateDownload">دانلود نسخه جدید</button>
+        <button id="updateLaterBtn" type="submit" class="btn btn-outline btn-sm" data-i18n="updateLater">فعلاً نه</button>
+        <button id="updateIgnoreBtn" type="button" class="btn btn-outline btn-sm" data-i18n="updateIgnore">نادیده گرفتن این نسخه</button>
       </div>
     </form>
   </dialog>

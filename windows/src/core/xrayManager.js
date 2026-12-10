@@ -9,11 +9,16 @@ const tls = require('tls');
 const { spawn, execFile } = require('child_process');
 const { EventEmitter } = require('events');
 const {
+  LOCAL_SOCKS_PORT,
   LOCAL_HTTP_PORT,
+  INTERNAL_SOCKS_PORT,
+  INTERNAL_HTTP_PORT,
   LOCAL_API_PORT,
+  getInternalHttpPort,
   buildWindowsVpnConfig,
   buildProbeConfig
 } = require('./xrayConfigBuilder');
+const { LanShareRelay } = require('./lanShareRelay');
 const { countryByCode } = require('./configParser');
 const { toPersianDigits } = require('./jalali');
 const windowsProxy = require('./windowsProxy');
@@ -186,6 +191,17 @@ class XrayManager extends EventEmitter {
     this.lastStatsTime = 0;
     this.logs = [];
     this.status = this.makeDisconnectedStatus();
+    this.lanRelay = new LanShareRelay();
+    this.lanRelay.on('stats', (stats) => this.emit('lan-share-stats', stats));
+    this.lanRelay.on('log', (line) => this.appendLog(line));
+  }
+
+  getLanShareStats() {
+    return this.lanRelay.getStats();
+  }
+
+  resetLanShareStats() {
+    this.lanRelay.resetStats();
   }
 
   /**
@@ -216,6 +232,7 @@ class XrayManager extends EventEmitter {
       isStaticIpLocked: false,
       verifiedLatencyMs: null,
       exitCountryCode: null,
+      exitCityRaw: null,
       exitLocationDisplayFa: null,
       exitLocationKey: null,
       expectedPinnedLocationFa: null,
@@ -421,13 +438,20 @@ class XrayManager extends EventEmitter {
         }
       });
 
-      // Wait for local HTTP port to listen (TUN creation takes slightly longer on Windows)
-      await this.waitForLocalPort(LOCAL_HTTP_PORT, mode === 'tun' ? 6000 : 3500, child);
+      // Wait for internal HTTP port to listen (TUN creation takes slightly longer on Windows)
+      const internalHttpPort = getInternalHttpPort(state.settings);
+      await this.waitForLocalPort(internalHttpPort, mode === 'tun' ? 6000 : 3500, child);
       if (gen !== this.sessionGen || this.proc !== child) return { ok: false };
 
+      if (state.settings.lanProxyShareEnabled) {
+        await this.lanRelay.start(LOCAL_HTTP_PORT, INTERNAL_HTTP_PORT, LOCAL_SOCKS_PORT, INTERNAL_SOCKS_PORT);
+      } else {
+        await this.lanRelay.stop();
+      }
+
       if (mode === 'system_proxy') {
-        await windowsProxy.enableSystemProxy(LOCAL_HTTP_PORT);
-        this.appendLog(`Windows System Proxy enabled -> 127.0.0.1:${LOCAL_HTTP_PORT}`);
+        await windowsProxy.enableSystemProxy(internalHttpPort);
+        this.appendLog(`Windows System Proxy enabled -> 127.0.0.1:${internalHttpPort}`);
       } else {
         await windowsProxy.disableSystemProxy();
         this.appendLog('Windows native Wintun TUN interface active.');
@@ -445,7 +469,7 @@ class XrayManager extends EventEmitter {
       });
 
       this.startStatsPolling(gen);
-      this.verifyTraffic(gen, targetServer, sub, staticLocked, state.settings);
+      this.verifyTraffic(gen, targetServer, sub, staticLocked, state.settings, internalHttpPort);
       return { ok: true };
     } catch (err) {
       if (gen !== this.sessionGen || this.userRequestedStop) {
@@ -483,7 +507,7 @@ class XrayManager extends EventEmitter {
     });
   }
 
-  async verifyTraffic(gen, server, sub, staticLocked, settings) {
+  async verifyTraffic(gen, server, sub, staticLocked, settings, proxyPort = LOCAL_HTTP_PORT) {
     const urls = Array.from(
       new Set([settings.testUrl || 'https://www.gstatic.com/generate_204', 'https://cp.cloudflare.com/generate_204'])
     );
@@ -491,7 +515,7 @@ class XrayManager extends EventEmitter {
     for (const url of urls) {
       if (gen !== this.sessionGen) return;
       try {
-        const res = await proxyHttpsGet(url, LOCAL_HTTP_PORT, 7000);
+        const res = await proxyHttpsGet(url, proxyPort, 7000);
         if (res.statusCode >= 200 && res.statusCode < 400) {
           delayMs = res.latencyMs;
           break;
@@ -501,7 +525,7 @@ class XrayManager extends EventEmitter {
       }
     }
 
-    const exitLoc = await resolveExitLocation(true, LOCAL_HTTP_PORT);
+    const exitLoc = await resolveExitLocation(true, proxyPort);
     if (gen !== this.sessionGen) return;
 
     const trafficOk = delayMs !== null || exitLoc !== null;
@@ -534,6 +558,7 @@ class XrayManager extends EventEmitter {
         state: 'CONNECTED_VERIFIED',
         verifiedLatencyMs: finalPing > 0 ? finalPing : null,
         exitCountryCode: exitLoc?.countryCode || null,
+        exitCityRaw: exitLoc?.cityRaw || null,
         exitLocationDisplayFa: exitLoc?.displayFa || null,
         exitLocationKey: exitLoc?.locationKey || null,
         expectedPinnedLocationFa: expectedLabel,
@@ -618,6 +643,7 @@ class XrayManager extends EventEmitter {
 
   async stopCoreOnly() {
     this.stopStatsPolling();
+    await this.lanRelay.stop();
     await windowsProxy.disableSystemProxy();
     if (this.proc) {
       const p = this.proc;
@@ -669,6 +695,7 @@ class XrayManager extends EventEmitter {
       this.autoReconnectTimer = null;
     }
     this.stopStatsPolling();
+    this.lanRelay.stopSync();
     windowsProxy.disableSystemProxySync();
     if (this.proc) {
       try {

@@ -54,6 +54,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.sourcvpn.app.core.ExitLocationResolver
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.scanner.PortraitCaptureActivity
 import com.sourcvpn.app.ui.screens.ApnGuideScreen
@@ -155,6 +157,7 @@ private fun SourcVpnAppRoot(
     val speedTestResult by viewModel.speedTestResult.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val logs by viewModel.logs.collectAsStateWithLifecycle()
+    val lanShareStats by viewModel.lanShareStats.collectAsStateWithLifecycle()
 
     var showVpnDisclosureDialog by remember { mutableStateOf(false) }
     var sessionDismissedQuotaSubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -385,8 +388,10 @@ private fun SourcVpnAppRoot(
                 LanShareScreen(
                     settings = uiState.persisted.settings,
                     isVpnConnected = uiState.vpnStatus.isConnected,
+                    lanStats = lanShareStats,
                     onToggleLanShare = { enabled -> viewModel.setLanProxyShareEnabled(enabled) },
                     onConnectVpn = { requestVpnConnect() },
+                    onResetStats = { viewModel.resetLanShareStats() },
                     onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
                     onBack = { navController.popBackStack() }
                 )
@@ -401,7 +406,12 @@ private fun SourcVpnAppRoot(
                         scope.launch {
                             val uri = viewModel.createShareableDiagnosticImageUri(context)
                             if (uri == null) {
-                                snackbarHostState.showSnackbar("ابتدا بررسی را اجرا کنید تا گزارش آماده شود.")
+                                val runFirstMsg = when (strings.language) {
+                                    AppLanguage.EN -> "Run diagnostics first to prepare the report."
+                                    AppLanguage.RU -> "Сначала запустите диагностику для создания отчёта."
+                                    else -> "ابتدا بررسی را اجرا کنید تا گزارش آماده شود."
+                                }
+                                snackbarHostState.showSnackbar(runFirstMsg)
                             } else {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "image/png"
@@ -510,15 +520,20 @@ private fun SourcVpnAppRoot(
 
     // Static IP Change Confirmation Dialog (Country + City criterion)
     uiState.pendingStaticIpSwitchTarget?.let { target ->
-        val pinnedLoc = uiState.selectedSubscription?.pinnedLocationLabelFa
-            ?: uiState.vpnStatus.exitLocationDisplayFa
+        val pinnedLoc = ExitLocationResolver.formatLocalizedExitLocation(
+            countryCode = uiState.vpnStatus.exitCountryCode,
+            cityRaw = uiState.vpnStatus.exitCityRaw,
+            fallbackDisplayFa = uiState.selectedSubscription?.pinnedLocationLabelFa
+                ?: uiState.vpnStatus.exitLocationDisplayFa,
+            language = strings.language
+        )
         AlertDialog(
             onDismissRequest = { viewModel.dismissStaticIpSwitchDialog() },
             title = { Text(strings.staticSwitchTitle) },
             text = {
                 Text(
                     text = buildString {
-                        append("اشتراک فعلی شما در حالت «حفظ IP ثابت» است که ملاک آن ثابت ماندن کشور و شهر خروجی است.")
+                        append(strings.staticSwitchBody)
                         if (!pinnedLoc.isNullOrBlank()) {
                             append("\n($pinnedLoc)")
                         }
@@ -547,16 +562,24 @@ private fun SourcVpnAppRoot(
     val pendingQuotaAlert = remember(
         uiState.persisted.subscriptions,
         uiState.persisted.settings.dismissedQuotaAlertKeys,
-        sessionDismissedQuotaSubIds
+        sessionDismissedQuotaSubIds,
+        strings.language
     ) {
         SubscriptionQuotaAlert.findPendingAlert(
             subscriptions = uiState.persisted.subscriptions,
             permanentlyDismissedKeys = uiState.persisted.settings.dismissedQuotaAlertKeys,
-            sessionDismissedSubIds = sessionDismissedQuotaSubIds
+            sessionDismissedSubIds = sessionDismissedQuotaSubIds,
+            language = strings.language
         )
     }
 
     if (pendingQuotaAlert != null && !showVpnDisclosureDialog && uiState.pendingStaticIpSwitchTarget == null) {
+        val subObj = uiState.persisted.subscriptions.firstOrNull { it.id == pendingQuotaAlert.subscriptionId }
+        val localizedAlertSubName = if (subObj != null) {
+            strings.localizeSubscriptionName(subObj.name, subObj.isStandalone, subObj.isCustomName)
+        } else {
+            pendingQuotaAlert.subscriptionName
+        }
         AlertDialog(
             onDismissRequest = {
                 sessionDismissedQuotaSubIds = sessionDismissedQuotaSubIds + pendingQuotaAlert.subscriptionId
@@ -565,7 +588,7 @@ private fun SourcVpnAppRoot(
             text = {
                 Text(
                     text = buildString {
-                        append("«${pendingQuotaAlert.subscriptionName}»:\n")
+                        append("«$localizedAlertSubName»:\n")
                         pendingQuotaAlert.reasonsFa.forEach { reason ->
                             append("\n• $reason")
                         }

@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sourcvpn.app.core.ExitLocationResolver
 import com.sourcvpn.app.data.model.SpeedTestPhase
 import com.sourcvpn.app.data.model.SpeedTestResult
 import com.sourcvpn.app.ui.i18n.LocalAppStrings
@@ -301,7 +302,13 @@ fun SpeedTestScreen(
             }
 
             // Exit Location Info (Country + City ONLY, no raw IP)
-            if (result.exitLocationDisplayFa.isNotBlank()) {
+            val localizedSpeedLoc = ExitLocationResolver.formatLocalizedExitLocation(
+                countryCode = result.exitCountryCode,
+                cityRaw = result.exitCityRaw,
+                fallbackDisplayFa = result.exitLocationDisplayFa,
+                language = strings.language
+            )
+            if (localizedSpeedLoc.isNotBlank()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
@@ -321,7 +328,7 @@ fun SpeedTestScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = result.exitLocationDisplayFa,
+                            text = localizedSpeedLoc,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = MintEmerald
                         )

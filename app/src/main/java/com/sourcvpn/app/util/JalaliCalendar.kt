@@ -1,5 +1,6 @@
 package com.sourcvpn.app.util
 
+import com.sourcvpn.app.data.model.AppLanguage
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -7,8 +8,8 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * Accurate Gregorian <-> Jalali (Persian / Shamsi) calendar converter and Persian formatters.
- * Uses the standard astronomical/Borkowski integer algorithm (zero external dependencies).
+ * Accurate Gregorian <-> Jalali (Persian / Shamsi) calendar converter and localized
+ * FA / EN / RU formatters for dates, durations, relative time, data volume and speed.
  */
 object JalaliCalendar {
 
@@ -86,8 +87,26 @@ object JalaliCalendar {
         )
     }
 
-    fun formatDateNumeric(epochMillis: Long): String {
-        if (epochMillis <= 0L) return "نامحدود"
+    fun formatDateNumeric(epochMillis: Long, language: AppLanguage = AppLanguage.FA): String {
+        if (epochMillis <= 0L) {
+            return when (language) {
+                AppLanguage.EN -> "Unlimited"
+                AppLanguage.RU -> "Бессрочно"
+                AppLanguage.FA -> "نامحدود"
+            }
+        }
+        if (language != AppLanguage.FA) {
+            val cal = Calendar.getInstance()
+            cal.timeInMillis = epochMillis
+            val y = cal.get(Calendar.YEAR)
+            val m = cal.get(Calendar.MONTH) + 1
+            val d = cal.get(Calendar.DAY_OF_MONTH)
+            return if (language == AppLanguage.RU) {
+                String.format(Locale.US, "%02d.%02d.%04d", d, m, y)
+            } else {
+                String.format(Locale.US, "%04d-%02d-%02d", y, m, d)
+            }
+        }
         val j = fromEpochMillis(epochMillis)
         val raw = String.format(Locale.US, "%04d/%02d/%02d", j.year, j.month, j.day)
         return toPersianDigits(raw)
@@ -100,8 +119,28 @@ object JalaliCalendar {
         return toPersianDigits("${j.day} $monthName ${j.year}")
     }
 
-    fun formatDateTime(epochMillis: Long): String {
-        if (epochMillis <= 0L) return "هرگز"
+    fun formatDateTime(epochMillis: Long, language: AppLanguage = AppLanguage.FA): String {
+        if (epochMillis <= 0L) {
+            return when (language) {
+                AppLanguage.EN -> "Never"
+                AppLanguage.RU -> "Никогда"
+                AppLanguage.FA -> "هرگز"
+            }
+        }
+        if (language != AppLanguage.FA) {
+            val cal = Calendar.getInstance()
+            cal.timeInMillis = epochMillis
+            val y = cal.get(Calendar.YEAR)
+            val m = cal.get(Calendar.MONTH) + 1
+            val d = cal.get(Calendar.DAY_OF_MONTH)
+            val h = cal.get(Calendar.HOUR_OF_DAY)
+            val min = cal.get(Calendar.MINUTE)
+            return if (language == AppLanguage.RU) {
+                String.format(Locale.US, "%02d.%02d.%04d %02d:%02d", d, m, y, h, min)
+            } else {
+                String.format(Locale.US, "%04d-%02d-%02d %02d:%02d", y, m, d, h, min)
+            }
+        }
         val j = fromEpochMillis(epochMillis)
         val raw = String.format(
             Locale.US,
@@ -111,28 +150,80 @@ object JalaliCalendar {
         return toPersianDigits(raw)
     }
 
-    fun formatRelativeLastUpdated(lastUpdatedMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-        if (lastUpdatedMillis <= 0L) return "به‌روزرسانی نشده"
+    fun formatRelativeLastUpdated(
+        lastUpdatedMillis: Long,
+        nowMillis: Long = System.currentTimeMillis(),
+        language: AppLanguage = AppLanguage.FA
+    ): String {
+        if (lastUpdatedMillis <= 0L) {
+            return when (language) {
+                AppLanguage.EN -> "Not updated"
+                AppLanguage.RU -> "Не обновлялось"
+                AppLanguage.FA -> "به‌روزرسانی نشده"
+            }
+        }
         val diffSec = max(0L, (nowMillis - lastUpdatedMillis) / 1000L)
-        return when {
-            diffSec < 60 -> "لحظاتی پیش"
-            diffSec < 3600 -> "${toPersianDigits(diffSec / 60)} دقیقه پیش"
-            diffSec < 86400 -> "${toPersianDigits(diffSec / 3600)} ساعت پیش"
-            else -> formatDateTime(lastUpdatedMillis)
+        return when (language) {
+            AppLanguage.EN -> when {
+                diffSec < 60 -> "Just now"
+                diffSec < 3600 -> "${diffSec / 60}m ago"
+                diffSec < 86400 -> "${diffSec / 3600}h ago"
+                else -> formatDateNumeric(lastUpdatedMillis, AppLanguage.EN)
+            }
+            AppLanguage.RU -> when {
+                diffSec < 60 -> "Только что"
+                diffSec < 3600 -> "${diffSec / 60} мин назад"
+                diffSec < 86400 -> "${diffSec / 3600} ч назад"
+                else -> formatDateNumeric(lastUpdatedMillis, AppLanguage.RU)
+            }
+            AppLanguage.FA -> when {
+                diffSec < 60 -> "لحظاتی پیش"
+                diffSec < 3600 -> "${toPersianDigits(diffSec / 60)} دقیقه پیش"
+                diffSec < 86400 -> "${toPersianDigits(diffSec / 3600)} ساعت پیش"
+                else -> formatDateTime(lastUpdatedMillis, AppLanguage.FA)
+            }
         }
     }
 
-    fun formatRemainingDays(expireEpochSeconds: Long, nowMillis: Long = System.currentTimeMillis()): String {
-        if (expireEpochSeconds <= 0L) return "مدت نامحدود"
+    fun formatRemainingDays(
+        expireEpochSeconds: Long,
+        nowMillis: Long = System.currentTimeMillis(),
+        language: AppLanguage = AppLanguage.FA
+    ): String {
+        if (expireEpochSeconds <= 0L) {
+            return when (language) {
+                AppLanguage.EN -> "No expiration"
+                AppLanguage.RU -> "Бессрочно"
+                AppLanguage.FA -> "مدت نامحدود"
+            }
+        }
         val expireMillis = expireEpochSeconds * 1000L
         val diffMillis = expireMillis - nowMillis
-        if (diffMillis <= 0L) return "منقضی شده"
+        if (diffMillis <= 0L) {
+            return when (language) {
+                AppLanguage.EN -> "Expired"
+                AppLanguage.RU -> "Истекла"
+                AppLanguage.FA -> "منقضی شده"
+            }
+        }
         val totalHours = diffMillis / (1000L * 3600L)
         val days = totalHours / 24L
-        return when {
-            days >= 1L -> "${toPersianDigits(days)} روز تا پایان"
-            totalHours >= 1L -> "${toPersianDigits(totalHours)} ساعت تا پایان"
-            else -> "کمتر از ۱ ساعت تا پایان"
+        return when (language) {
+            AppLanguage.EN -> when {
+                days >= 1L -> "$days days left"
+                totalHours >= 1L -> "$totalHours hours left"
+                else -> "< 1 hour left"
+            }
+            AppLanguage.RU -> when {
+                days >= 1L -> "Осталось $days дн."
+                totalHours >= 1L -> "Осталось $totalHours ч."
+                else -> "Менее 1 часа"
+            }
+            AppLanguage.FA -> when {
+                days >= 1L -> "${toPersianDigits(days)} روز تا پایان"
+                totalHours >= 1L -> "${toPersianDigits(totalHours)} ساعت تا پایان"
+                else -> "کمتر از ۱ ساعت تا پایان"
+            }
         }
     }
 
@@ -140,24 +231,39 @@ object JalaliCalendar {
         return expireEpochSeconds > 0L && (expireEpochSeconds * 1000L) <= nowMillis
     }
 
-    /**
-     * Formats bytes in natural Persian, e.g. "۱۲ گیگ", "۱۲.۵ گیگ", "۴۵۰ مگ"
-     */
-    fun formatDataSizeShort(bytes: Long): String {
+    fun formatDataSizeShort(bytes: Long, language: AppLanguage = AppLanguage.FA): String {
         val safe = max(0L, bytes)
         val kb = 1024.0
         val mb = kb * 1024.0
         val gb = mb * 1024.0
         val tb = gb * 1024.0
 
-        val raw = when {
-            safe >= tb -> formatSmartNumber(safe / tb) + " ترابایت"
-            safe >= gb -> formatSmartNumber(safe / gb) + " گیگ"
-            safe >= mb -> formatSmartNumber(safe / mb) + " مگ"
-            safe >= kb -> formatSmartNumber(safe / kb) + " کیلوبایت"
-            else -> "$safe بایت"
+        return when (language) {
+            AppLanguage.EN -> when {
+                safe >= tb -> "${formatSmartNumber(safe / tb)} TB"
+                safe >= gb -> "${formatSmartNumber(safe / gb)} GB"
+                safe >= mb -> "${formatSmartNumber(safe / mb)} MB"
+                safe >= kb -> "${formatSmartNumber(safe / kb)} KB"
+                else -> "$safe B"
+            }
+            AppLanguage.RU -> when {
+                safe >= tb -> "${formatSmartNumber(safe / tb)} ТБ"
+                safe >= gb -> "${formatSmartNumber(safe / gb)} ГБ"
+                safe >= mb -> "${formatSmartNumber(safe / mb)} МБ"
+                safe >= kb -> "${formatSmartNumber(safe / kb)} КБ"
+                else -> "$safe Б"
+            }
+            AppLanguage.FA -> {
+                val raw = when {
+                    safe >= tb -> formatSmartNumber(safe / tb) + " ترابایت"
+                    safe >= gb -> formatSmartNumber(safe / gb) + " گیگ"
+                    safe >= mb -> formatSmartNumber(safe / mb) + " مگ"
+                    safe >= kb -> formatSmartNumber(safe / kb) + " کیلوبایت"
+                    else -> "$safe بایت"
+                }
+                toPersianDigits(raw)
+            }
         }
-        return toPersianDigits(raw)
     }
 
     private fun formatSmartNumber(value: Double): String {
@@ -169,23 +275,36 @@ object JalaliCalendar {
         }
     }
 
-    /**
-     * Exact user-requested style: "۱۲ گیگ از ۵۰ گیگ باقی مونده"
-     */
-    fun formatRemainingVolumeSentence(uploadBytes: Long, downloadBytes: Long, totalBytes: Long): String {
+    fun formatRemainingVolumeSentence(
+        uploadBytes: Long,
+        downloadBytes: Long,
+        totalBytes: Long,
+        language: AppLanguage = AppLanguage.FA
+    ): String {
         val used = max(0L, uploadBytes) + max(0L, downloadBytes)
         if (totalBytes <= 0L) {
-            return if (used > 0L) {
-                "حجم نامحدود (${formatDataSizeShort(used)} مصرف‌شده)"
-            } else {
-                "حجم نامحدود"
+            return when (language) {
+                AppLanguage.EN -> if (used > 0L) "Unlimited (${formatDataSizeShort(used, language)} used)" else "Unlimited traffic"
+                AppLanguage.RU -> if (used > 0L) "Безлимит (использовано ${formatDataSizeShort(used, language)})" else "Безлимитный трафик"
+                AppLanguage.FA -> if (used > 0L) "حجم نامحدود (${formatDataSizeShort(used, language)} مصرف‌شده)" else "حجم نامحدود"
             }
         }
         val remaining = max(0L, totalBytes - used)
         if (remaining == 0L) {
-            return "حجم تمام شده (از ${formatDataSizeShort(totalBytes)})"
+            val totStr = formatDataSizeShort(totalBytes, language)
+            return when (language) {
+                AppLanguage.EN -> "Traffic exhausted (of $totStr)"
+                AppLanguage.RU -> "Трафик исчерпан (из $totStr)"
+                AppLanguage.FA -> "حجم تمام شده (از $totStr)"
+            }
         }
-        return "${formatDataSizeShort(remaining)} از ${formatDataSizeShort(totalBytes)} باقی مونده"
+        val remStr = formatDataSizeShort(remaining, language)
+        val totStr = formatDataSizeShort(totalBytes, language)
+        return when (language) {
+            AppLanguage.EN -> "$remStr of $totStr remaining"
+            AppLanguage.RU -> "Осталось $remStr из $totStr"
+            AppLanguage.FA -> "$remStr از $totStr باقی مونده"
+        }
     }
 
     fun formatSpeed(bytesPerSecond: Long): String {
@@ -199,12 +318,12 @@ object JalaliCalendar {
         return "\u2066$raw\u2069"
     }
 
-    fun formatDuration(durationMillis: Long): String {
+    fun formatDuration(durationMillis: Long, language: AppLanguage = AppLanguage.FA): String {
         val totalSeconds = max(0L, durationMillis / 1000L)
         val hours = totalSeconds / 3600L
         val minutes = (totalSeconds % 3600L) / 60L
         val seconds = totalSeconds % 60L
         val raw = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
-        return toPersianDigits(raw)
+        return if (language == AppLanguage.FA) toPersianDigits(raw) else raw
     }
 }

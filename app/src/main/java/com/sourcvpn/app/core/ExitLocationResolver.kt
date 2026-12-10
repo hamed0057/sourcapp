@@ -1,6 +1,7 @@
 package com.sourcvpn.app.core
 
 import com.google.gson.JsonParser
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.util.CountryDetector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -209,6 +210,29 @@ object ExitLocationResolver {
         val base = lower.substringBefore('/').substringBefore(',').trim().trimEnd('.')
         cityPersianMap[base]?.let { return it }
         return clean
+    }
+
+    fun formatLocalizedExitLocation(
+        countryCode: String?,
+        cityRaw: String?,
+        fallbackDisplayFa: String?,
+        language: AppLanguage
+    ): String {
+        if (language == AppLanguage.FA) return fallbackDisplayFa.orEmpty()
+        val cc = countryCode?.trim()?.uppercase().orEmpty()
+        if (cc.isBlank() || cc == "UN") return fallbackDisplayFa.orEmpty()
+        val info = CountryDetector.byIsoCode(cc)
+        val countryName = CountryDetector.localizedName(cc, info.nameFa, language)
+        val cleanCity = cityRaw?.trim().orEmpty()
+        return buildString {
+            append(info.flag)
+            append(" ")
+            append(countryName)
+            if (cleanCity.isNotBlank()) {
+                append(" · ")
+                append(cleanCity)
+            }
+        }
     }
 
     fun buildLocationInfo(countryCode: String, cityRaw: String): ExitLocationInfo {

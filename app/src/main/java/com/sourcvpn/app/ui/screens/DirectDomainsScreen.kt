@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Language
@@ -54,7 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sourcvpn.app.data.DirectBypassCatalog
 import com.sourcvpn.app.data.DirectBypassCategory
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.AppSettings
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.CoralError
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SkyCyan
@@ -70,6 +72,13 @@ fun DirectDomainsScreen(
     onToast: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val lang = strings.language
+    fun tr(fa: String, en: String, ru: String): String = when (lang) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
+    }
     var customInput by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
     var dirtyWhileConnected by remember { mutableStateOf(false) }
@@ -100,10 +109,10 @@ fun DirectDomainsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("عبور مستقیم سایت‌ها و بانک‌ها", style = MaterialTheme.typography.titleLarge) },
+                title = { Text(strings.directBypassTitle, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "بازگشت")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -135,11 +144,15 @@ fun DirectDomainsScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "فعال بودن عبور مستقیم (بدون VPN)",
+                                text = tr("فعال بودن عبور مستقیم (بدون VPN)", "Enable Direct Bypass (No VPN)", "Включить прямой обход (без VPN)"),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "${JalaliCalendar.toPersianDigits(enabledPresetsCount)} مورد معروف و ${JalaliCalendar.toPersianDigits(customDomains.size)} سایت شخصی فعال است",
+                                text = when (lang) {
+                                    AppLanguage.EN -> "$enabledPresetsCount presets & ${customDomains.size} custom domains active"
+                                    AppLanguage.RU -> "Активно: $enabledPresetsCount шаблонов и ${customDomains.size} доменов"
+                                    AppLanguage.FA -> "${JalaliCalendar.toPersianDigits(enabledPresetsCount)} مورد معروف و ${JalaliCalendar.toPersianDigits(customDomains.size)} سایت شخصی فعال است"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -172,7 +185,7 @@ fun DirectDomainsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "برای اعمال تغییرات روی اتصال فعلی، اتصال مجدد بزنید.",
+                                text = tr("برای اعمال تغییرات روی اتصال فعلی، اتصال مجدد بزنید.", "Reconnect VPN to apply changes to active tunnel.", "Переподключите VPN, чтобы применить изменения."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
@@ -182,14 +195,14 @@ fun DirectDomainsScreen(
                                 onClick = {
                                     dirtyWhileConnected = false
                                     onReconnectVpn()
-                                    onToast("در حال اتصال مجدد با لیست جدید...")
+                                    onToast(tr("در حال اتصال مجدد با لیست جدید...", "Reconnecting with updated list...", "Переподключение с новым списком..."))
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = MintEmerald, contentColor = Color(0xFF04221B)),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("اعمال فوری", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                Text(tr("اعمال فوری", "Apply Now", "Применить"), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                             }
                         }
                     }
@@ -209,12 +222,16 @@ fun DirectDomainsScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "سایت‌های شخصی (افزودن / حذف دلخواه)",
+                            text = tr("سایت‌های شخصی (افزودن / حذف دلخواه)", "Custom Domains (Add / Remove)", "Свои домены (добавить / удалить)"),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MintEmerald
                         )
                         Text(
-                            text = "هر دامنه یا سایتی که می‌خواهید بدون فیلترشکن و مستقیم باز شود را اینجا اضافه کنید (مثلاً example.com یا bank.ir).",
+                            text = tr(
+                                "هر دامنه یا سایتی که می‌خواهید بدون فیلترشکن و مستقیم باز شود را اینجا اضافه کنید (مثلاً example.com یا bank.ir).",
+                                "Add any domain you want to access directly without VPN (e.g., example.com or bank.ir).",
+                                "Добавьте домены для прямого доступа без VPN (например, example.com)."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -226,7 +243,7 @@ fun DirectDomainsScreen(
                             OutlinedTextField(
                                 value = customInput,
                                 onValueChange = { customInput = it },
-                                label = { Text("دامنه سایت (مثلاً mybank.ir)") },
+                                label = { Text(tr("دامنه سایت (مثلاً mybank.ir)", "Domain (e.g. mybank.ir)", "Домен (напр. mybank.ir)")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -234,9 +251,9 @@ fun DirectDomainsScreen(
                                 onClick = {
                                     val normalized = DirectBypassCatalog.normalizeDomainInput(customInput)
                                     if (normalized == null) {
-                                        onToast("دامنه معتبر نیست (مثلاً example.com یا site.ir وارد کنید).")
+                                        onToast(tr("دامنه معتبر نیست (مثلاً example.com یا site.ir وارد کنید).", "Invalid domain (e.g. example.com).", "Неверный домен (напр. example.com)."))
                                     } else if (customDomains.any { it.equals(normalized, ignoreCase = true) }) {
-                                        onToast("این دامنه قبلاً اضافه شده است.")
+                                        onToast(tr("این دامنه قبلاً اضافه شده است.", "This domain is already added.", "Этот домен уже добавлен."))
                                     } else {
                                         onUpdateSettings { st ->
                                             st.copy(
@@ -246,7 +263,7 @@ fun DirectDomainsScreen(
                                         }
                                         customInput = ""
                                         markDirtyIfConnected()
-                                        onToast("دامنه $normalized به عبور مستقیم اضافه شد.")
+                                        onToast(tr("دامنه $normalized به عبور مستقیم اضافه شد.", "Added $normalized to direct bypass.", "Домен $normalized добавлен."))
                                     }
                                 },
                                 enabled = customInput.isNotBlank(),
@@ -255,13 +272,13 @@ fun DirectDomainsScreen(
                             ) {
                                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("افزودن")
+                                Text(strings.add)
                             }
                         }
 
                         if (customDomains.isEmpty()) {
                             Text(
-                                text = "هنوز سایت شخصی اضافه نکرده‌اید.",
+                                text = tr("هنوز سایت شخصی اضافه نکرده‌اید.", "No custom domains added yet.", "Свои домены ещё не добавлены."),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -321,7 +338,7 @@ fun DirectDomainsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "سایت‌ها و بانک‌های معروف:",
+                            text = tr("سایت‌ها و بانک‌های معروف:", "Popular Local Sites & Banks:", "Популярные локальные сайты и банки:"),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -331,7 +348,7 @@ fun DirectDomainsScreen(
                                     onUpdateSettings { it.copy(disabledDirectPresetIds = emptySet()) }
                                     markDirtyIfConnected()
                                 }
-                            ) { Text("انتخاب همه", style = MaterialTheme.typography.labelSmall) }
+                            ) { Text(tr("انتخاب همه", "Select All", "Выбрать все"), style = MaterialTheme.typography.labelSmall) }
                             TextButton(
                                 onClick = {
                                     onUpdateSettings {
@@ -339,14 +356,14 @@ fun DirectDomainsScreen(
                                     }
                                     markDirtyIfConnected()
                                 }
-                            ) { Text("برداشتن همه", style = MaterialTheme.typography.labelSmall, color = CoralError) }
+                            ) { Text(tr("برداشتن همه", "Clear All", "Снять все"), style = MaterialTheme.typography.labelSmall, color = CoralError) }
                         }
                     }
 
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        label = { Text("جستجوی بانک یا سایت معروف...") },
+                        label = { Text(tr("جستجوی بانک یا سایت معروف...", "Search preset sites...", "Поиск сайтов и банков...")) },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()

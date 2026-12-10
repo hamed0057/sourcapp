@@ -23,15 +23,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tv
@@ -54,6 +58,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -75,16 +80,20 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.sourcvpn.app.core.XrayConfigBuilder
 import com.sourcvpn.app.data.model.AppSettings
+import com.sourcvpn.app.data.model.LanConnectedClient
+import com.sourcvpn.app.data.model.LanShareRuntimeStats
 import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.AmberWarn
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.PurpleAccent
 import com.sourcvpn.app.ui.theme.SkyCyan
 import com.sourcvpn.app.util.DetectedLanAddress
+import com.sourcvpn.app.util.JalaliCalendar
 import com.sourcvpn.app.util.LanInterfaceKind
 import com.sourcvpn.app.util.LanIpDetector
 import kotlinx.coroutines.Dispatchers
@@ -96,8 +105,10 @@ import kotlinx.coroutines.withContext
 fun LanShareScreen(
     settings: AppSettings,
     isVpnConnected: Boolean,
+    lanStats: LanShareRuntimeStats,
     onToggleLanShare: (Boolean) -> Unit,
     onConnectVpn: () -> Unit,
+    onResetStats: () -> Unit,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -180,9 +191,11 @@ fun LanShareScreen(
                 LanShareSetupTab(
                     enabled = settings.lanProxyShareEnabled,
                     isVpnConnected = isVpnConnected,
+                    lanStats = lanStats,
                     detectedIps = detectedIps,
                     onToggle = onToggleLanShare,
                     onConnectVpn = onConnectVpn,
+                    onResetStats = onResetStats,
                     onRefreshIps = { refreshIps() },
                     onCopy = ::copyValue
                 )
@@ -199,9 +212,11 @@ fun LanShareScreen(
 private fun LanShareSetupTab(
     enabled: Boolean,
     isVpnConnected: Boolean,
+    lanStats: LanShareRuntimeStats,
     detectedIps: List<DetectedLanAddress>,
     onToggle: (Boolean) -> Unit,
     onConnectVpn: () -> Unit,
+    onResetStats: () -> Unit,
     onRefreshIps: () -> Unit,
     onCopy: (value: String, label: String) -> Unit
 ) {
@@ -312,6 +327,14 @@ private fun LanShareSetupTab(
                     }
                 }
             }
+        }
+
+        // Live Connected Devices & Data Usage Card
+        if (enabled || lanStats.clients.isNotEmpty()) {
+            ConnectedLanClientsCard(
+                lanStats = lanStats,
+                onResetStats = onResetStats
+            )
         }
 
         // Detected Local IPs Card
@@ -654,5 +677,283 @@ private fun LanShareGuideTab(primaryIp: String) {
         }
 
         Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun ConnectedLanClientsCard(
+    lanStats: LanShareRuntimeStats,
+    onResetStats: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val hasActive = lanStats.activeClientCount > 0
+    val badgeAccent = if (hasActive) MintEmerald else SkyCyan
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            if (hasActive) MintEmerald.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline
+        )
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Devices,
+                    contentDescription = null,
+                    tint = badgeAccent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = strings.lanClientsTitle,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeAccent.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = strings.lanClientsCountFmt(lanStats.activeClientCount),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = badgeAccent,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            if (lanStats.clients.isNotEmpty() || lanStats.totalDownloadBytes > 0L || lanStats.totalUploadBytes > 0L) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = strings.lanTotalSharedLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = onResetStats,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(28.dp)
+                            ) {
+                                Icon(Icons.Rounded.RestartAlt, null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = strings.lanResetStatsBtn,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.ArrowDownward, null, tint = MintEmerald, modifier = Modifier.size(15.dp))
+                                Column {
+                                    Text(
+                                        text = JalaliCalendar.formatDataSizeShort(lanStats.totalDownloadBytes, strings.language),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MintEmerald
+                                    )
+                                    if (lanStats.totalDownloadSpeedBps > 0L) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                            Text(
+                                                text = JalaliCalendar.formatSpeed(lanStats.totalDownloadSpeedBps),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Rounded.ArrowUpward, null, tint = SkyCyan, modifier = Modifier.size(15.dp))
+                                Column {
+                                    Text(
+                                        text = JalaliCalendar.formatDataSizeShort(lanStats.totalUploadBytes, strings.language),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = SkyCyan
+                                    )
+                                    if (lanStats.totalUploadSpeedBps > 0L) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                            Text(
+                                                text = JalaliCalendar.formatSpeed(lanStats.totalUploadSpeedBps),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (lanStats.clients.isEmpty()) {
+                Text(
+                    text = strings.lanNoClientsYet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                lanStats.clients.forEach { client ->
+                    LanClientRowCard(client = client)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanClientRowCard(client: LanConnectedClient) {
+    val strings = LocalAppStrings.current
+    val statusColor = if (client.isActiveNow) MintEmerald else MaterialTheme.colorScheme.onSurfaceVariant
+    val statusText = if (client.isActiveNow) strings.lanClientActiveBadge else strings.lanClientIdleBadge
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(
+            1.dp,
+            if (client.isActiveNow) MintEmerald.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = client.ip,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = SkyCyan.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = client.protocolLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = SkyCyan,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = statusColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = statusColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Rounded.ArrowDownward, null, tint = MintEmerald, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = buildString {
+                            append(JalaliCalendar.formatDataSizeShort(client.downloadBytes, strings.language))
+                            if (client.downloadSpeedBps > 0L) {
+                                append(" · ")
+                                append(JalaliCalendar.formatSpeed(client.downloadSpeedBps))
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Rounded.ArrowUpward, null, tint = SkyCyan, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = buildString {
+                            append(JalaliCalendar.formatDataSizeShort(client.uploadBytes, strings.language))
+                            if (client.uploadSpeedBps > 0L) {
+                                append(" · ")
+                                append(JalaliCalendar.formatSpeed(client.uploadSpeedBps))
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
     }
 }

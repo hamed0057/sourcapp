@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,7 +48,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.AppSettings
+import com.sourcvpn.app.ui.i18n.LocalAppStrings
 import com.sourcvpn.app.ui.theme.MintEmerald
 import com.sourcvpn.app.ui.theme.SkyCyan
 import com.sourcvpn.app.util.JalaliCalendar
@@ -76,6 +78,13 @@ fun PerAppVpnScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val lang = strings.language
+    fun tr(fa: String, en: String, ru: String): String = when (lang) {
+        AppLanguage.EN -> en
+        AppLanguage.RU -> ru
+        AppLanguage.FA -> fa
+    }
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -115,10 +124,10 @@ fun PerAppVpnScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("انتخاب برنامه‌ها (Per-App VPN)", style = MaterialTheme.typography.titleLarge) },
+                title = { Text(strings.perAppTitle, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "بازگشت")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = strings.back)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -149,11 +158,15 @@ fun PerAppVpnScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "فعال‌سازی تفکیک برنامه‌ها",
+                                text = tr("فعال‌سازی تفکیک برنامه‌ها", "Enable Per-App Split Tunneling", "Включить разделение приложений"),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "پس از تغییر، یک بار VPN را قطع و وصل کنید تا اعمال شود.",
+                                text = tr(
+                                    "پس از تغییر، یک بار VPN را قطع و وصل کنید تا اعمال شود.",
+                                    "Reconnect VPN once after changing apps to apply.",
+                                    "Переподключите VPN после изменения списка приложений."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -171,12 +184,12 @@ fun PerAppVpnScreen(
                             FilterChip(
                                 selected = settings.perAppOnlySelectedUseVpn,
                                 onClick = { onUpdateSettings { it.copy(perAppOnlySelectedUseVpn = true) } },
-                                label = { Text("فقط انتخابی‌ها با VPN", style = MaterialTheme.typography.labelSmall) }
+                                label = { Text(tr("فقط انتخابی‌ها با VPN", "Only selected use VPN", "Только выбранные через VPN"), style = MaterialTheme.typography.labelSmall) }
                             )
                             FilterChip(
                                 selected = !settings.perAppOnlySelectedUseVpn,
                                 onClick = { onUpdateSettings { it.copy(perAppOnlySelectedUseVpn = false) } },
-                                label = { Text("انتخابی‌ها بدون VPN", style = MaterialTheme.typography.labelSmall) }
+                                label = { Text(tr("انتخابی‌ها بدون VPN", "Bypass selected apps", "Выбранные без VPN"), style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
@@ -192,6 +205,14 @@ fun PerAppVpnScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     popularPackagesPreset.forEach { (labelFa, pkgs) ->
+                        val chipLabel = when (labelFa) {
+                            "تلگرام" -> tr("تلگرام", "Telegram", "Telegram")
+                            "اینستاگرام" -> tr("اینستاگرام", "Instagram", "Instagram")
+                            "واتساپ" -> tr("واتساپ", "WhatsApp", "WhatsApp")
+                            "یوتیوب" -> tr("یوتیوب", "YouTube", "YouTube")
+                            "کروم" -> tr("کروم", "Chrome", "Chrome")
+                            else -> labelFa
+                        }
                         val installedMatches = installedApps.map { it.packageName }.filter { it in pkgs }
                         if (installedMatches.isNotEmpty()) {
                             val allSelected = installedMatches.all { it in settings.selectedAppPackages }
@@ -205,7 +226,7 @@ fun PerAppVpnScreen(
                                         st.copy(selectedAppPackages = next)
                                     }
                                 },
-                                label = { Text(labelFa, style = MaterialTheme.typography.labelSmall) }
+                                label = { Text(chipLabel, style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
@@ -214,7 +235,7 @@ fun PerAppVpnScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("جستجوی نام برنامه...") },
+                    placeholder = { Text(tr("جستجوی نام برنامه...", "Search app name...", "Поиск приложения...")) },
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -222,7 +243,11 @@ fun PerAppVpnScreen(
                 )
 
                 Text(
-                    text = "${JalaliCalendar.toPersianDigits(settings.selectedAppPackages.size)} برنامه انتخاب شده از ${JalaliCalendar.toPersianDigits(installedApps.size)} برنامه",
+                    text = when (lang) {
+                        AppLanguage.EN -> "${settings.selectedAppPackages.size} of ${installedApps.size} apps selected"
+                        AppLanguage.RU -> "Выбрано ${settings.selectedAppPackages.size} из ${installedApps.size} приложений"
+                        AppLanguage.FA -> "${JalaliCalendar.toPersianDigits(settings.selectedAppPackages.size)} برنامه انتخاب شده از ${JalaliCalendar.toPersianDigits(installedApps.size)} برنامه"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = SkyCyan
                 )

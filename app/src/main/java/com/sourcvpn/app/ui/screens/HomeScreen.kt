@@ -78,6 +78,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.sourcvpn.app.R
+import com.sourcvpn.app.core.ExitLocationResolver
 import com.sourcvpn.app.data.model.AppLanguage
 import com.sourcvpn.app.data.model.ServerConfig
 import com.sourcvpn.app.data.model.SubscriptionGroup
@@ -91,6 +92,7 @@ import com.sourcvpn.app.ui.theme.NeonMagenta
 import com.sourcvpn.app.ui.theme.PurpleAccent
 import com.sourcvpn.app.ui.theme.SkyCyan
 import com.sourcvpn.app.ui.viewmodel.MainUiState
+import com.sourcvpn.app.util.CountryDetector
 import com.sourcvpn.app.util.JalaliCalendar
 import kotlinx.coroutines.delay
 
@@ -506,7 +508,7 @@ private fun StatusPillBanner(
         if (vpnStatus.isConnected && connectedDurationMillis > 0L) {
             Spacer(Modifier.height(7.dp))
             Text(
-                text = "${strings.sessionDuration}: ${JalaliCalendar.formatDuration(connectedDurationMillis)}",
+                text = "${strings.sessionDuration}: ${JalaliCalendar.formatDuration(connectedDurationMillis, strings.language)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -564,7 +566,7 @@ private fun LiveTelemetryCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = JalaliCalendar.formatDataSizeShort(vpnStatus.sessionDownloadBytes),
+                        text = JalaliCalendar.formatDataSizeShort(vpnStatus.sessionDownloadBytes, strings.language),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -589,14 +591,20 @@ private fun LiveTelemetryCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = JalaliCalendar.formatDataSizeShort(vpnStatus.sessionUploadBytes),
+                        text = JalaliCalendar.formatDataSizeShort(vpnStatus.sessionUploadBytes, strings.language),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            if (!vpnStatus.exitLocationDisplayFa.isNullOrBlank()) {
+            val localizedExitLoc = ExitLocationResolver.formatLocalizedExitLocation(
+                countryCode = vpnStatus.exitCountryCode,
+                cityRaw = vpnStatus.exitCityRaw,
+                fallbackDisplayFa = vpnStatus.exitLocationDisplayFa,
+                language = strings.language
+            )
+            if (localizedExitLoc.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
@@ -625,7 +633,7 @@ private fun LiveTelemetryCard(
                         )
                     }
                     Text(
-                        text = vpnStatus.exitLocationDisplayFa,
+                        text = localizedExitLoc,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (vpnStatus.staticLocationChanged) AmberWarn else MintEmerald
                     )
@@ -717,7 +725,7 @@ private fun SelectedServerCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = server.countryNameFa,
+                        text = CountryDetector.localizedName(server.countryCode, server.countryNameFa, strings.language),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -784,15 +792,19 @@ private fun ActiveSubscriptionQuotaCard(
     isRefreshing: Boolean,
     onRefresh: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val lang = strings.language
     val isExpired = JalaliCalendar.isExpired(subscription.expireTimestampSeconds)
     val remainingSentence = JalaliCalendar.formatRemainingVolumeSentence(
         subscription.uploadBytes,
         subscription.downloadBytes,
-        subscription.totalBytes
+        subscription.totalBytes,
+        lang
     )
-    val remainingDaysText = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds)
-    val shamsiExpiry = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L)
-    val lastUpdatedText = JalaliCalendar.formatRelativeLastUpdated(subscription.lastUpdatedMillis)
+    val remainingDaysText = JalaliCalendar.formatRemainingDays(subscription.expireTimestampSeconds, language = lang)
+    val expiryDateStr = JalaliCalendar.formatDateNumeric(subscription.expireTimestampSeconds * 1000L, lang)
+    val lastUpdatedText = JalaliCalendar.formatRelativeLastUpdated(subscription.lastUpdatedMillis, language = lang)
+    val displaySubName = strings.localizeSubscriptionName(subscription.name, subscription.isStandalone, subscription.isCustomName)
 
     val progressColor = when {
         isExpired -> CoralError
@@ -815,13 +827,12 @@ private fun ActiveSubscriptionQuotaCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = subscription.name,
+                        text = displaySubName,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val strings = LocalAppStrings.current
                     Text(
                         text = "${strings.lastUpdatePrefix} $lastUpdatedText",
                         style = MaterialTheme.typography.labelSmall,
@@ -831,7 +842,6 @@ private fun ActiveSubscriptionQuotaCard(
 
                 Spacer(Modifier.width(8.dp))
 
-                val stringsBtn = LocalAppStrings.current
                 FilledTonalButton(
                     onClick = onRefresh,
                     enabled = !isRefreshing,
@@ -847,14 +857,14 @@ private fun ActiveSubscriptionQuotaCard(
                         CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = stringsBtn.updatingSubBtn,
+                            text = strings.updatingSubBtn,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                             softWrap = false
                         )
                     } else {
                         Text(
-                            text = stringsBtn.updateSubBtn,
+                            text = strings.updateSubBtn,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                             softWrap = false
@@ -897,9 +907,8 @@ private fun ActiveSubscriptionQuotaCard(
                     color = if (isExpired) CoralError else MaterialTheme.colorScheme.secondary
                 )
                 if (subscription.expireTimestampSeconds > 0L) {
-                    val stringsExp = LocalAppStrings.current
                     Text(
-                        text = "${stringsExp.expiryPrefix} $shamsiExpiry",
+                        text = "${strings.expiryPrefix} $expiryDateStr",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
