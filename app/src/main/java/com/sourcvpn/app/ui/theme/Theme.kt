@@ -1,6 +1,10 @@
 package com.sourcvpn.app.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -10,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -170,6 +175,12 @@ private fun buildTypography(fontFamily: FontFamily) = Typography(
 val SourcTypography = buildTypography(VazirmatnFontFamily)
 val LatinCyrillicTypography = buildTypography(FontFamily.SansSerif)
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @Composable
 fun SourcVpnTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
@@ -188,9 +199,25 @@ fun SourcVpnTheme(
 
     val view = LocalView.current
     if (!view.isInEditMode) {
+        val statusBarColorArgb = colorScheme.background.toArgb()
+        val navBarColorArgb = colorScheme.surface.toArgb()
         SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            val controller = WindowCompat.getInsetsController(window, view)
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
+            @Suppress("DEPRECATION")
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = statusBarColorArgb
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = navBarColorArgb
+            window.decorView.setBackgroundColor(statusBarColorArgb)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isStatusBarContrastEnforced = false
+                window.isNavigationBarContrastEnforced = false
+            }
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.isAppearanceLightStatusBars = !useDark
             controller.isAppearanceLightNavigationBars = !useDark
         }

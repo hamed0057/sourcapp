@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SourcVPN" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#090D16</item>
-        <item name="android:navigationBarColor">#0E1422</item>
-        <item name="android:windowBackground">#090D16</item>
+        <item name="android:statusBarColor">#070918</item>
+        <item name="android:navigationBarColor">#10152B</item>
+        <item name="android:windowBackground">#070918</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 
     <style name="Theme.SourcVPN.Scanner" parent="android:Theme.Material.NoActionBar">
