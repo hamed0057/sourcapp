@@ -14,6 +14,10 @@ const {
   powerMonitor
 } = require('electron');
 
+// Prevent D3D11/DirectComposition black-screen issues on Intel UHD GPUs, Windows 11 24H2-26H2, RDP & VMs
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('disable-gpu-compositing');
+
 const { AppStore } = require('./core/store');
 const { serializeServerUri } = require('./core/configParser');
 const qrcodeGenerator = require('qrcode-generator');
@@ -212,10 +216,26 @@ function createWindow() {
   });
 
   mainWindow.setMenuBarVisibility(false);
-  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  const indexHtmlPath = path.join(__dirname, '..', 'renderer', 'index.html');
+  mainWindow.loadFile(indexHtmlPath);
 
-  mainWindow.once('ready-to-show', () => {
+  let hasShownInitial = false;
+  const revealInitialWindow = () => {
+    if (hasShownInitial || !mainWindow || mainWindow.isDestroyed()) return;
+    hasShownInitial = true;
     mainWindow.show();
+  };
+  mainWindow.once('ready-to-show', revealInitialWindow);
+  setTimeout(revealInitialWindow, 2500);
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    if (!isQuitting && details.reason !== 'clean-exit' && mainWindow && !mainWindow.isDestroyed()) {
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.loadFile(indexHtmlPath);
+        }
+      }, 400);
+    }
   });
 
   mainWindow.on('maximize', () => sendToRenderer('window-maximized', true));

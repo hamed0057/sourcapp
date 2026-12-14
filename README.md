@@ -7,7 +7,7 @@
 <h1 align="center">SourcVPN — کلاینت امن، سریع و هوشمند Xray برای اندروید و ویندوز</h1>
 
 <p align="center">
-  <strong>نسخه فعلی: v1.0.0</strong> &nbsp;|&nbsp;
+  <strong>نسخه فعلی: v1.0.1</strong> &nbsp;|&nbsp;
   <strong>اندروید ۱۰ تا ۱۶</strong> &nbsp;|&nbsp;
   <strong>ویندوز ۱۰ و ۱۱ (۶۴ و ۳۲ بیتی)</strong> &nbsp;|&nbsp;
   <strong>هسته Xray-core v26</strong> &nbsp;|&nbsp;
@@ -20,7 +20,7 @@
 
 ---
 
-## 📥 دانلود مستقیم نسخه v1.0.0
+## 📥 دانلود مستقیم نسخه v1.0.1
 
 ### 📱 نسخه اندروید (Android 10 تا 16)
 
@@ -28,9 +28,9 @@
 
 | فایل دانلود | مناسب برای | توضیح |
 | :--- | :--- | :--- |
-| [**`SourcVPN-v1.0.0-arm64-v8a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-v1.0.0-arm64-v8a.apk) | **اکثر گوشی‌های جدید (۶۴ بیتی) — پیشنهادی** | سبک‌تر، سریع‌تر و سازگار با اندروید ۱۰ تا ۱۶ (از جمله استاندارد 16KB) |
-| [**`SourcVPN-v1.0.0-armeabi-v7a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-v1.0.0-armeabi-v7a.apk) | گوشی‌های قدیمی‌تر (۳۲ بیتی) | مخصوص دستگاه‌های با پردازنده ۳۲ بیتی |
-| [**`SourcVPN-v1.0.0-universal.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-v1.0.0-universal.apk) | **همه گوشی‌ها و شبیه‌سازها (جامع)** | شامل تمام معماری‌ها؛ در صورت نصب نشدن نسخه‌های بالا از این فایل استفاده کنید |
+| [**`SourcVPN-v1.0.1-arm64-v8a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-v1.0.1-arm64-v8a.apk) | **اکثر گوشی‌های جدید (۶۴ بیتی) — پیشنهادی** | سبک‌تر، سریع‌تر و سازگار با اندروید ۱۰ تا ۱۶ (از جمله استاندارد 16KB) |
+| [**`SourcVPN-v1.0.1-armeabi-v7a.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-v1.0.1-armeabi-v7a.apk) | گوشی‌های قدیمی‌تر (۳۲ بیتی) | مخصوص دستگاه‌های با پردازنده ۳۲ بیتی |
+| [**`SourcVPN-v1.0.1-universal.apk`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-v1.0.1-universal.apk) | **همه گوشی‌ها و شبیه‌سازها (جامع)** | شامل تمام معماری‌ها؛ در صورت نصب نشدن نسخه‌های بالا از این فایل استفاده کنید |
 
 ---
 
@@ -40,10 +40,10 @@
 
 | فایل دانلود | نوع نسخه و معماری | توضیح |
 | :--- | :--- | :--- |
-| [**`SourcVPN-Windows-v1.0.0-Setup-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-Windows-v1.0.0-Setup-x64.exe) | **نصبی — ۶۴ بیتی (پیشنهادی)** | نصب کامل با میان‌بر دسکتاپ، منوی استارت و امکان اجرای خودکار با ویندوز |
-| [**`SourcVPN-Windows-v1.0.0-Portable-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-Windows-v1.0.0-Portable-x64.exe) | **پرتابل — ۶۴ بیتی (بدون نصب)** | تک‌فایل آماده اجرا بدون نیاز به نصب روی سیستم |
-| [**`SourcVPN-Windows-v1.0.0-Setup-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-Windows-v1.0.0-Setup-x86.exe) | **نصبی — ۳۲ بیتی (`x86`)** | مخصوص کامپیوترهای قدیمی‌تر با ویندوز ۳۲ بیتی |
-| [**`SourcVPN-Windows-v1.0.0-Portable-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.0/SourcVPN-Windows-v1.0.0-Portable-x86.exe) | **پرتابل — ۳۲ بیتی (`x86`)** | تک‌فایل بدون نصب مخصوص ویندوز ۳۲ بیتی |
+| [**`SourcVPN-Windows-v1.0.1-Setup-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-Windows-v1.0.1-Setup-x64.exe) | **نصبی — ۶۴ بیتی (پیشنهادی)** | نصب کامل با میان‌بر دسکتاپ، منوی استارت و امکان اجرای خودکار با ویندوز |
+| [**`SourcVPN-Windows-v1.0.1-Portable-x64.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-Windows-v1.0.1-Portable-x64.exe) | **پرتابل — ۶۴ بیتی (بدون نصب)** | تک‌فایل آماده اجرا بدون نیاز به نصب روی سیستم |
+| [**`SourcVPN-Windows-v1.0.1-Setup-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-Windows-v1.0.1-Setup-x86.exe) | **نصبی — ۳۲ بیتی (`x86`)** | مخصوص کامپیوترهای قدیمی‌تر با ویندوز ۳۲ بیتی |
+| [**`SourcVPN-Windows-v1.0.1-Portable-x86.exe`**](https://github.com/hamed0057/sourcapp/releases/download/v1.0.1/SourcVPN-Windows-v1.0.1-Portable-x86.exe) | **پرتابل — ۳۲ بیتی (`x86`)** | تک‌فایل بدون نصب مخصوص ویندوز ۳۲ بیتی |
 
 ---
 
@@ -117,18 +117,29 @@
 ## 📖 راهنمای نصب و استفاده سریع
 
 ### 📱 راهنمای اندروید
-1. فایل **`SourcVPN-v1.0.0-arm64-v8a.apk`** (یا در صورت نیاز `universal`) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و نصب کنید.
+1. فایل **`SourcVPN-v1.0.1-arm64-v8a.apk`** (یا در صورت نیاز `universal`) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و نصب کنید.
 2. لینک اشتراک یا کانفیگ خود را کپی کنید، برنامه را باز کرده و دکمه **«افزودن از کلیپ‌بورد»** (یا **اسکن QR**) را بزنید.
 3. دکمه بزرگ **اتصال** را لمس کنید و در اولین اتصال دسترسی `VPN` اندروید را تایید نمایید.
 4. برای پایداری کامل در پس‌زمینه (به‌ویژه در گوشی‌های شیائومی و سامسونگ)، از مسیر **تنظیمات ← زبان، ظاهر و حریم خصوصی ← بهینه‌سازی باتری** برنامه را روی حالت بدون محدودیت قرار دهید.
 5. برای اشتراک‌گذاری VPN روی هات‌اسپات/وای‌فای، مشاهده مصرف دستگاه‌های متصل و افزودن ویجت‌ها یا دکمه نوار وضعیت، وارد **تنظیمات ← اشتراک‌گذاری VPN و دسترسی سریع** شوید.
 
 ### 💻 راهنمای ویندوز
-1. یکی از فایل‌های **`SourcVPN-Windows-v1.0.0-Setup-x64.exe`** (نصبی ۶۴ بیتی) یا **`SourcVPN-Windows-v1.0.0-Portable-x64.exe`** (پرتابل ۶۴ بیتی) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و اجرا کنید *(برای سیستم‌های ۳۲ بیتی از نسخه‌های `x86` استفاده کنید)*.
+1. یکی از فایل‌های **`SourcVPN-Windows-v1.0.1-Setup-x64.exe`** (نصبی ۶۴ بیتی) یا **`SourcVPN-Windows-v1.0.1-Portable-x64.exe`** (پرتابل ۶۴ بیتی) را از [بخش Releases](https://github.com/hamed0057/sourcapp/releases/latest) دانلود و اجرا کنید *(برای سیستم‌های ۳۲ بیتی از نسخه‌های `x86` استفاده کنید)*.
    - *نکته:* اگر پیام محافظت **Windows SmartScreen** نمایش داده شد، روی **More info** (اطلاعات بیشتر) و سپس **Run anyway** کلیک کنید.
 2. لینک اشتراک یا کانفیگ خود را کپی کرده و روی **«افزودن از کلیپ‌بورد»** کلیک کنید.
 3. برای مرورگرها و تلگرام حالت **پروکسی سیستم (`System Proxy`)** به‌صورت پیش‌فرض آماده است.
 4. برای عبور ترافیک **کل ویندوز و بازی‌ها**، در بالای صفحه خانه گزینه **حالت TUN** را انتخاب کرده و روی **«اجرای مجدد با دسترسی مدیر»** کلیک کنید.
+
+---
+
+## 🗒️ تاریخچه نسخه‌ها (Changelog)
+
+### نسخه `v1.0.1`
+- **رفع کامل مشکل سیاه شدن پنجره در ویندوز (لپ‌تاپ‌های Intel UHD و ویندوز ۱۱ `24H2–26H2`):** غیرفعال‌سازی شتاب‌دهنده سخت‌افزاری گرافیک (`Software Compositing`)، سبک‌سازی افکت‌های CSS، کاهش مصرف رم و افزودن بازیابی خودکار پنجره برای اجرای روان روی تمام لپ‌تاپ‌ها و سیستم‌های ریموت/مجازی.
+- **هماهنگی نسخه اندروید و ویندوز روی `v1.0.1`.**
+
+### نسخه `v1.0.0`
+- انتشار رسمی و یکپارچه نسخه اندروید (اندروید ۱۰ تا ۱۶) و ویندوز (۶۴ و ۳۲ بیتی، نصبی و پرتابل) با هسته Xray-core v26 و تمام امکانات کلیدی.
 
 ---
 
