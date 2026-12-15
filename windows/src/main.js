@@ -60,6 +60,8 @@ let isQuitting = false;
 let isAdmin = false;
 let testingAllAborted = false;
 let isTestingAll = false;
+let testingTargetSubId = null;
+let activeBatchPingPromise = null;
 
 function getBinDir() {
   if (app.isPackaged) {
@@ -754,47 +756,85 @@ function registerIpcHandlers() {
     return { ok: true, pingMs: ms };
   });
 
-  ipcMain.handle('test-all-servers', async () => {
-    if (isTestingAll) {
+  async function runBatchPing(servers, targetSubId = null, subLabel = '') {
+    if (isTestingAll && testingTargetSubId === targetSubId) {
       testingAllAborted = true;
       return { ok: true, cancelled: true };
     }
-    const servers = [...store.getState().servers];
-    if (servers.length === 0) {
-      return { ok: false, messageFa: trWin('سروری برای تست وجود ندارد.', 'No servers to test.', 'Нет серверов для проверки.') };
+    if (isTestingAll && activeBatchPingPromise) {
+      testingAllAborted = true;
+      try {
+        await activeBatchPingPromise;
+      } catch {
+        // ignore previous batch cancellation
+      }
     }
+    if (!servers || servers.length === 0) {
+      return {
+        ok: false,
+        messageFa: targetSubId
+          ? trWin('سروری در این گروه برای تست وجود ندارد.', 'No servers in this group to test.', 'В этой группе нет серверов для проверки.')
+          : trWin('سروری برای تست وجود ندارد.', 'No servers to test.', 'Нет серверов для проверки.')
+      };
+    }
+
     isTestingAll = true;
+    testingTargetSubId = targetSubId;
     testingAllAborted = false;
     let done = 0;
     const total = servers.length;
     const results = {};
     const concurrency = 4;
+    const flushEvery = targetSubId ? 2 : 3;
     let cursor = 0;
 
-    sendToRenderer('test-all-progress', { active: true, done: 0, total });
+    sendToRenderer('test-all-progress', { active: true, done: 0, total, subId: targetSubId });
 
-    const workers = Array.from({ length: Math.min(concurrency, total) }, async () => {
-      while (!testingAllAborted) {
-        const idx = cursor++;
-        if (idx >= servers.length) break;
-        const srv = servers[idx];
-        const ms = await xrayManager.testServerRealDelay(srv);
-        results[srv.id] = ms;
-        done++;
-        sendToRenderer('test-all-progress', { active: true, done, total });
-        if (done % 3 === 0 || done === total) {
-          store.updateServerPingsBatch(results);
-          sendToRenderer('state-updated', store.getState());
+    const runPromise = (async () => {
+      const workers = Array.from({ length: Math.min(concurrency, total) }, async () => {
+        while (!testingAllAborted) {
+          const idx = cursor++;
+          if (idx >= servers.length) break;
+          const srv = servers[idx];
+          const ms = await xrayManager.testServerRealDelay(srv);
+          results[srv.id] = ms;
+          done++;
+          sendToRenderer('test-all-progress', { active: true, done, total, subId: targetSubId });
+          if (done % flushEvery === 0 || done === total) {
+            store.updateServerPingsBatch(results);
+            sendToRenderer('state-updated', store.getState());
+          }
         }
-      }
-    });
+      });
+      await Promise.all(workers);
+      store.updateServerPingsBatch(results);
+      sendToRenderer('state-updated', store.getState());
+      const wasAborted = testingAllAborted;
+      isTestingAll = false;
+      testingTargetSubId = null;
+      sendToRenderer('test-all-progress', { active: false, done, total, subId: targetSubId });
+      return wasAborted;
+    })();
 
-    await Promise.all(workers);
-    store.updateServerPingsBatch(results);
-    sendToRenderer('state-updated', store.getState());
-    isTestingAll = false;
-    sendToRenderer('test-all-progress', { active: false, done, total });
+    activeBatchPingPromise = runPromise;
+    const wasAborted = await runPromise;
+    if (activeBatchPingPromise === runPromise) {
+      activeBatchPingPromise = null;
+    }
+    if (wasAborted) {
+      return { ok: true, cancelled: true };
+    }
     const okCount = Object.values(results).filter((v) => v > 0).length;
+    if (targetSubId && subLabel) {
+      return {
+        ok: true,
+        messageFa: trWin(
+          `تست پینگ «${subLabel}» پایان یافت: ${okCount} از ${total} سرور پاسخ دادند.`,
+          `Ping complete (${subLabel}): ${okCount} of ${total} servers responded.`,
+          `Пинг завершён (${subLabel}): ответили ${okCount} из ${total} серверов.`
+        )
+      };
+    }
     return {
       ok: true,
       messageFa: trWin(
@@ -803,6 +843,23 @@ function registerIpcHandlers() {
         `Тест завершён: ответили ${okCount} из ${total} серверов.`
       )
     };
+  }
+
+  ipcMain.handle('test-all-servers', async () => {
+    const servers = [...store.getState().servers];
+    return runBatchPing(servers, null, '');
+  });
+
+  ipcMain.handle('test-subscription-servers', async (_e, subId) => {
+    const st = store.getState();
+    const sub = st.subscriptions.find((s) => s.id === subId);
+    const servers = st.servers.filter((s) => s.subscriptionId === subId);
+    const label = sub
+      ? sub.isStandalone
+        ? trWin('کانفیگ‌های تکی', 'Single Configs', 'Одиночные конфиги')
+        : sub.name
+      : '';
+    return runBatchPing(servers, subId, label);
   });
 
   ipcMain.handle('start-speed-test', async () => {

@@ -108,8 +108,13 @@ class V36FeaturesTest {
                 assertEquals(256, received.size)
             }
 
-            // Wait for 1-second stats ticker to publish the counted bytes
-            Thread.sleep(1200)
+            // Wait deterministically for the 1-second stats ticker to publish the counted bytes
+            val deadline = System.currentTimeMillis() + 4000L
+            while (System.currentTimeMillis() < deadline) {
+                val cur = latestStats.get()
+                if (cur.totalUploadBytes >= 128L && cur.totalDownloadBytes >= 256L) break
+                Thread.sleep(50)
+            }
             val snap = latestStats.get()
             assertTrue(snap.isRelayRunning)
             assertEquals(1, snap.clients.size)

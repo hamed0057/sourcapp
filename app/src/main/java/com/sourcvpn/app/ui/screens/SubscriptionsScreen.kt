@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -113,6 +114,7 @@ fun SubscriptionsScreen(
     onRefreshSubscription: (String) -> Unit,
     onRefreshAll: () -> Unit,
     onTestAll: () -> Unit,
+    onTestSubscription: (String) -> Unit,
     onTestSingle: (ServerConfig) -> Unit,
     onToggleSortByPing: () -> Unit,
     onToggleOnlyFavorites: () -> Unit,
@@ -143,37 +145,69 @@ fun SubscriptionsScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        // Header + Refresh All
+        // Header + Refresh All / Manual Add
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = strings.subsTitle,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                Text(
-                    text = strings.subsCountFmt(subscriptions.size, allServers.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(onClick = onRefreshAll) {
-                    Icon(Icons.Rounded.Sync, contentDescription = strings.refreshAllDesc, tint = SkyCyan)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                ) {
+                    Text(
+                        text = strings.subsCountFmt(subscriptions.size, allServers.size),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
                 }
-                IconButton(onClick = { showManualAddDialog = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = strings.manualAddDesc, tint = MintEmerald)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = onRefreshAll,
+                    shape = RoundedCornerShape(12.dp),
+                    color = SkyCyan.copy(alpha = 0.13f),
+                    border = BorderStroke(1.dp, SkyCyan.copy(alpha = 0.28f)),
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.Sync,
+                            contentDescription = strings.refreshAllDesc,
+                            tint = SkyCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Surface(
+                    onClick = { showManualAddDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = strings.manualAddDesc,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // Primary Import Bar: Clipboard + QR + Manual
+        // Primary Import Bar: Clipboard + QR
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -181,7 +215,10 @@ fun SubscriptionsScreen(
             Button(
                 onClick = onImportClipboard,
                 enabled = !uiState.isImporting,
-                modifier = Modifier.weight(1.3f),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .weight(1.3f)
+                    .height(44.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MintEmerald,
                     contentColor = Color(0xFF04221B)
@@ -200,12 +237,16 @@ fun SubscriptionsScreen(
             OutlinedButton(
                 onClick = onScanQr,
                 enabled = !uiState.isImporting,
-                modifier = Modifier.weight(0.9f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .weight(0.9f)
+                    .height(44.dp),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
             ) {
                 Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(strings.scanQr, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                Text(strings.scanQr, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
             }
         }
 
@@ -221,19 +262,20 @@ fun SubscriptionsScreen(
         ) {
             FilledTonalButton(
                 onClick = onTestAll,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.height(36.dp),
+                shape = RoundedCornerShape(11.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                modifier = Modifier.height(34.dp),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = if (uiState.isTestingAll) AmberWarn.copy(alpha = 0.2f) else SkyCyan.copy(alpha = 0.16f),
                     contentColor = if (uiState.isTestingAll) AmberWarn else SkyCyan
                 )
             ) {
                 if (uiState.isTestingAll) {
-                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AmberWarn)
+                    CircularProgressIndicator(modifier = Modifier.size(13.dp), strokeWidth = 2.dp, color = AmberWarn)
                     Spacer(Modifier.width(6.dp))
                     Text("${strings.testingPrefix} ${uiState.testingProgressText}", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                 } else {
-                    Icon(Icons.Rounded.NetworkCheck, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.NetworkCheck, null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(strings.testAllBtn, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
                 }
@@ -242,20 +284,22 @@ fun SubscriptionsScreen(
             FilterChip(
                 selected = uiState.sortByPing,
                 onClick = onToggleSortByPing,
+                shape = RoundedCornerShape(11.dp),
                 label = { Text(strings.sortByPing, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(Icons.AutoMirrored.Rounded.Sort, null, modifier = Modifier.size(15.dp))
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MintEmerald.copy(alpha = 0.2f),
-                    selectedLabelColor = MintEmerald,
-                    selectedLeadingIconColor = MintEmerald
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
                 )
             )
 
             FilterChip(
                 selected = uiState.onlyFavorites,
                 onClick = onToggleOnlyFavorites,
+                shape = RoundedCornerShape(11.dp),
                 label = { Text(strings.favoritesOnly, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                 leadingIcon = {
                     Icon(
@@ -394,9 +438,12 @@ fun SubscriptionsScreen(
                         totalServerCount = rawServers.size,
                         selectedServerId = uiState.selectedServer?.id,
                         isRefreshing = uiState.refreshingSubIds.contains(sub.id),
+                        isTestingGroup = uiState.testingSubId == sub.id,
+                        testingGroupProgressText = uiState.testingSubProgressText,
                         testingServerIds = uiState.testingServerIds,
                         onToggleExpanded = { onToggleExpanded(sub.id) },
                         onRefresh = { onRefreshSubscription(sub.id) },
+                        onTestGroup = { onTestSubscription(sub.id) },
                         onRenameClick = { renameTargetSub = sub },
                         onToggleStaticIp = { onSetStaticIp(sub.id, !sub.isStaticIp) },
                         onShareSubQr = {
@@ -740,9 +787,12 @@ private fun SubscriptionCard(
     totalServerCount: Int,
     selectedServerId: String?,
     isRefreshing: Boolean,
+    isTestingGroup: Boolean,
+    testingGroupProgressText: String,
     testingServerIds: Set<String>,
     onToggleExpanded: () -> Unit,
     onRefresh: () -> Unit,
+    onTestGroup: () -> Unit,
     onRenameClick: () -> Unit,
     onToggleStaticIp: () -> Unit,
     onShareSubQr: () -> Unit,
@@ -759,6 +809,7 @@ private fun SubscriptionCard(
     val lang = strings.language
     var menuExpanded by remember { mutableStateOf(false) }
 
+    val hasSelectedServer = selectedServerId != null && servers.any { it.id == selectedServerId }
     val isExpired = JalaliCalendar.isExpired(subscription.expireTimestampSeconds)
     val volumeSentence = JalaliCalendar.formatRemainingVolumeSentence(
         subscription.uploadBytes,
@@ -778,13 +829,19 @@ private fun SubscriptionCard(
         else -> MintEmerald
     }
 
+    val cardBorderColor = when {
+        hasSelectedServer -> MintEmerald.copy(alpha = 0.50f)
+        subscription.isStaticIp -> SkyCyan.copy(alpha = 0.45f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.82f)
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            width = 1.dp,
-            color = if (subscription.isStaticIp) SkyCyan.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline
+            width = if (hasSelectedServer) 1.25.dp else 1.dp,
+            color = cardBorderColor
         )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -795,83 +852,112 @@ private fun SubscriptionCard(
                     .clickable { onToggleExpanded() },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (subscription.isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (subscription.isExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (subscription.isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = if (subscription.isExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (hasSelectedServer) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MintEmerald)
+                            )
+                        }
                         Text(
                             text = displaySubName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         if (subscription.isStaticIp) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(11.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text(
-                                        text = strings.staticIpBadge,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                Icon(
+                                    Icons.Rounded.Lock,
+                                    contentDescription = strings.staticIpBadge,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp).size(11.dp)
+                                )
                             }
                         }
                     }
+                    Spacer(Modifier.height(1.dp))
                     Text(
                         text = if (subscription.isStandalone) {
                             strings.standaloneCountFmt(totalServerCount)
                         } else {
                             strings.serversUpdatedFmt(totalServerCount, lastUpdated)
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                if (!subscription.isStandalone) {
-                    Spacer(Modifier.width(6.dp))
-                    FilledTonalButton(
-                        onClick = onRefresh,
-                        enabled = !isRefreshing,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
+                Spacer(Modifier.width(6.dp))
+
+                // Per-Subscription / Standalone Group Ping Pill
+                Surface(
+                    onClick = onTestGroup,
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (isTestingGroup) AmberWarn.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isTestingGroup) AmberWarn.copy(alpha = 0.48f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+                    ),
+                    modifier = Modifier.height(29.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (isRefreshing) {
-                            CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(5.dp))
+                        if (isTestingGroup) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(11.dp),
+                                strokeWidth = 1.8.dp,
+                                color = AmberWarn
+                            )
                             Text(
-                                text = strings.updatingSubBtn,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                text = testingGroupProgressText.ifBlank { strings.pingGroupBtn },
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                color = AmberWarn,
                                 maxLines = 1,
                                 softWrap = false
                             )
                         } else {
+                            Icon(
+                                imageVector = Icons.Rounded.NetworkCheck,
+                                contentDescription = strings.pingGroupBtn,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
                             Text(
-                                text = strings.updateSubBtn,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                text = strings.pingGroupBtn,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -879,9 +965,54 @@ private fun SubscriptionCard(
                     }
                 }
 
+                if (!subscription.isStandalone) {
+                    Spacer(Modifier.width(5.dp))
+                    Surface(
+                        onClick = { if (!isRefreshing) onRefresh() },
+                        shape = RoundedCornerShape(9.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, SkyCyan.copy(alpha = 0.25f)),
+                        modifier = Modifier.height(29.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(11.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = strings.updatingSubBtn,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            } else {
+                                Text(
+                                    text = strings.updateSubBtn,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Box {
-                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            Icons.Rounded.MoreVert,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(
@@ -935,27 +1066,64 @@ private fun SubscriptionCard(
                 Spacer(Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(
                                 text = volumeSentence,
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.height(2.dp))
+                            if (subscription.totalBytes > 0L) {
+                                val pct = (subscription.remainingProgress * 100f).toInt().coerceIn(0, 100)
+                                val pctText = if (lang == com.sourcvpn.app.data.model.AppLanguage.FA) {
+                                    "${JalaliCalendar.toPersianDigits(pct)}٪"
+                                } else {
+                                    "$pct%"
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(7.dp),
+                                    color = progressColor.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = pctText,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
+                                        color = progressColor,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(4.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(
-                                text = buildString {
-                                    append(remainingDays)
-                                    if (subscription.expireTimestampSeconds > 0L) {
-                                        append(" · ${strings.expiryPrefix} ")
-                                        append(expiryDateStr)
-                                    }
-                                },
-                                style = MaterialTheme.typography.labelSmall,
+                                text = remainingDays,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                 color = if (isExpired) CoralError else SkyCyan
                             )
+                            if (subscription.expireTimestampSeconds > 0L) {
+                                Text(
+                                    text = "${strings.expiryPrefix} $expiryDateStr",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
 
                         if (subscription.totalBytes > 0L) {

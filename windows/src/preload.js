@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('sourcApi', {
   removeCustomDirectDomain: (domain) => ipcRenderer.invoke('remove-custom-direct-domain', domain),
   toggleDirectPreset: (presetId, enabled) => ipcRenderer.invoke('toggle-direct-preset', { presetId, enabled }),
   testSingleServer: (serverId) => ipcRenderer.invoke('test-single-server', serverId),
+  testSubscriptionServers: (subId) => ipcRenderer.invoke('test-subscription-servers', subId),
   testAllServers: () => ipcRenderer.invoke('test-all-servers'),
   startSpeedTest: () => ipcRenderer.invoke('start-speed-test'),
   stopSpeedTest: () => ipcRenderer.invoke('stop-speed-test'),

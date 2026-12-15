@@ -345,6 +345,8 @@ let onlyFavorites = false;
 let searchQuery = '';
 let presetQuery = '';
 let refreshingSubIds = new Set();
+let collapsedSubIds = new Set();
+let testingBatchState = { active: false, subId: null, done: 0, total: 0 };
 let renameTargetSubId = null;
 let editingServer = null;
 let sessionDismissedQuotaSubIds = new Set();
@@ -767,31 +769,61 @@ function renderSubscriptions() {
       });
     }
 
+    const hasSelectedServer = selectedId != null && rawServers.some((s) => s.id === selectedId);
+    const isCollapsed = collapsedSubIds.has(sub.id) && !q;
+    const isTestingThisSub = testingBatchState.active && testingBatchState.subId === sub.id;
+
     const card = document.createElement('div');
-    card.className = 'card';
+    card.className = `card sub-card${hasSelectedServer ? ' sub-card-active' : ''}${sub.isStaticIp ? ' sub-card-static' : ''}`;
 
     // Header
     const head = document.createElement('div');
     head.className = 'sub-card-head';
 
     const headRight = document.createElement('div');
-    headRight.className = 'sub-head-right';
+    headRight.className = 'sub-head-right clickable-head';
+    headRight.onclick = () => {
+      if (collapsedSubIds.has(sub.id)) collapsedSubIds.delete(sub.id);
+      else collapsedSubIds.add(sub.id);
+      renderSubscriptions();
+    };
+
+    const chev = document.createElement('span');
+    chev.className = `sub-chevron-btn${isCollapsed ? ' collapsed' : ''}`;
+    chev.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+    headRight.appendChild(chev);
+
     const titleBox = document.createElement('div');
+    titleBox.className = 'sub-title-box';
+    const titleRow = document.createElement('div');
+    titleRow.className = 'sub-title-row';
+    if (hasSelectedServer) {
+      const dot = document.createElement('span');
+      dot.className = 'sub-active-dot';
+      titleRow.appendChild(dot);
+    }
     const titleStrong = document.createElement('strong');
+    titleStrong.className = 'sub-title-text';
     const displaySubName = localizeSubName(sub);
     setRichEmojiText(titleStrong, displaySubName);
-    titleBox.appendChild(titleStrong);
+    titleRow.appendChild(titleStrong);
     if (sub.isStaticIp) {
       const chip = document.createElement('span');
-      chip.className = 'chip chip-cyan';
-      chip.style.marginInlineStart = '6px';
+      chip.className = 'chip chip-cyan sub-static-chip';
       chip.textContent = `🔒 ${t('staticIp')}`;
-      titleBox.appendChild(chip);
+      titleRow.appendChild(chip);
     }
+    titleBox.appendChild(titleRow);
+
     const subMeta = document.createElement('div');
     subMeta.className = 'muted small-label';
-    subMeta.textContent =
-      lang === 'en'
+    subMeta.textContent = sub.isStandalone
+      ? lang === 'en'
+        ? `${rawServers.length} single configs`
+        : lang === 'ru'
+          ? `${rawServers.length} одиночных конфигов`
+          : `${toFa(rawServers.length)} کانفیگ تکی`
+      : lang === 'en'
         ? `${rawServers.length} servers · ${t('lastUpdated')} ${formatRelative(sub.lastUpdatedMillis)}`
         : lang === 'ru'
           ? `${rawServers.length} серверов · ${t('lastUpdated')} ${formatRelative(sub.lastUpdatedMillis)}`
@@ -802,26 +834,55 @@ function renderSubscriptions() {
     const actions = document.createElement('div');
     actions.className = 'sub-head-actions';
 
+    // Per-Subscription / Standalone Group Ping Button
+    const pingSubBtn = document.createElement('button');
+    pingSubBtn.className = `btn btn-ping-sub${isTestingThisSub ? ' testing' : ''}`;
+    pingSubBtn.type = 'button';
+    pingSubBtn.dataset.subId = sub.id;
+    const pingSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><circle cx="12" cy="19.5" r="1"></circle></svg>';
+    if (isTestingThisSub) {
+      pingSubBtn.innerHTML = `<span class="mini-spin"></span><span>${toFa(testingBatchState.done)}/${toFa(testingBatchState.total)}</span>`;
+    } else {
+      pingSubBtn.innerHTML = `${pingSvg}<span>${t('pingSub')}</span>`;
+    }
+    pingSubBtn.onclick = async (ev) => {
+      ev.stopPropagation();
+      collapsedSubIds.delete(sub.id);
+      const res = await window.sourcApi.testSubscriptionServers(sub.id);
+      if (res && res.messageFa) showToast(res.messageFa);
+    };
+    actions.appendChild(pingSubBtn);
+
     if (!sub.isStandalone) {
       const refBtn = document.createElement('button');
-      refBtn.className = 'btn btn-tonal btn-sm';
+      refBtn.className = 'btn btn-tonal btn-sub-update';
+      refBtn.type = 'button';
       const isRef = refreshingSubIds.has(sub.id);
       refBtn.disabled = isRef;
       refBtn.textContent = isRef ? t('updatingSub') : t('updateSub');
-      refBtn.onclick = () => refreshSubscription(sub.id);
+      refBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        refreshSubscription(sub.id);
+      };
       actions.appendChild(refBtn);
     }
 
     const renBtn = document.createElement('button');
-    renBtn.className = 'btn btn-outline btn-sm';
+    renBtn.className = 'btn btn-outline btn-xs';
+    renBtn.type = 'button';
     renBtn.textContent = t('subRename');
-    renBtn.onclick = () => openRenameDialog(sub);
+    renBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      openRenameDialog(sub);
+    };
     actions.appendChild(renBtn);
 
     const staticBtn = document.createElement('button');
-    staticBtn.className = 'btn btn-outline btn-sm';
+    staticBtn.className = 'btn btn-outline btn-xs';
+    staticBtn.type = 'button';
     staticBtn.textContent = sub.isStaticIp ? t('subStaticOn') : t('subStaticOff');
-    staticBtn.onclick = async () => {
+    staticBtn.onclick = async (ev) => {
+      ev.stopPropagation();
       const res = await window.sourcApi.setSubscriptionStaticIp(sub.id, !sub.isStaticIp);
       showToast(res.messageFa);
     };
@@ -829,15 +890,21 @@ function renderSubscriptions() {
 
     if (!sub.isStandalone) {
       const subQrBtn = document.createElement('button');
-      subQrBtn.className = 'btn btn-outline btn-sm';
+      subQrBtn.className = 'btn btn-outline btn-xs';
+      subQrBtn.type = 'button';
       subQrBtn.textContent = t('subQrCode');
-      subQrBtn.onclick = () => openShareSubDialog(sub);
+      subQrBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        openShareSubDialog(sub);
+      };
       actions.appendChild(subQrBtn);
 
       const copyBtn = document.createElement('button');
-      copyBtn.className = 'btn btn-outline btn-sm';
+      copyBtn.className = 'btn btn-outline btn-xs';
+      copyBtn.type = 'button';
       copyBtn.textContent = t('subCopyLink');
-      copyBtn.onclick = async () => {
+      copyBtn.onclick = async (ev) => {
+        ev.stopPropagation();
         await window.sourcApi.copyText(sub.url);
         showToast(t('subLinkCopied'));
       };
@@ -845,9 +912,11 @@ function renderSubscriptions() {
     }
 
     const delBtn = document.createElement('button');
-    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.className = 'btn btn-danger btn-xs';
+    delBtn.type = 'button';
     delBtn.textContent = t('subDelete');
-    delBtn.onclick = async () => {
+    delBtn.onclick = async (ev) => {
+      ev.stopPropagation();
       const confirmTxt =
         lang === 'en'
           ? `Delete subscription "${displaySubName}" and all its servers?`
@@ -868,34 +937,74 @@ function renderSubscriptions() {
     if (!sub.isStandalone) {
       const qBox = document.createElement('div');
       qBox.className = 'sub-quota-box';
-      const vol = document.createElement('div');
-      vol.style.fontWeight = '700';
-      vol.textContent = formatRemainingVolume(sub.uploadBytes, sub.downloadBytes, sub.totalBytes);
-      qBox.appendChild(vol);
+      const usedBytes = Math.max(0, (sub.uploadBytes || 0) + (sub.downloadBytes || 0));
+      const totalBytes = Number(sub.totalBytes || 0);
+      const remRatio = totalBytes > 0 ? Math.max(0, Math.min(1, (totalBytes - usedBytes) / totalBytes)) : 1;
       const dInfo = formatRemainingDays(sub.expireTimestampSeconds);
-      const dLine = document.createElement('div');
+      const barTone =
+        dInfo.expired || (totalBytes > 0 && remRatio < 0.15)
+          ? 'danger'
+          : totalBytes > 0 && remRatio < 0.35
+            ? 'warn'
+            : 'ok';
+
+      const qTop = document.createElement('div');
+      qTop.className = 'sub-quota-top';
+      const vol = document.createElement('div');
+      vol.className = 'sub-quota-vol';
+      vol.textContent = formatRemainingVolume(sub.uploadBytes, sub.downloadBytes, sub.totalBytes);
+      qTop.appendChild(vol);
+
+      if (totalBytes > 0) {
+        const pctSpan = document.createElement('span');
+        pctSpan.className = `sub-quota-pct ${barTone}`;
+        const pctVal = Math.round(remRatio * 100);
+        pctSpan.textContent = lang === 'fa' ? `${toFa(pctVal)}٪` : `${pctVal}%`;
+        qTop.appendChild(pctSpan);
+      }
+      qBox.appendChild(qTop);
+
+      const qMeta = document.createElement('div');
+      qMeta.className = 'sub-quota-meta';
+      const dLine = document.createElement('span');
       dLine.className = `days-text${dInfo.expired ? ' expired' : ''}`;
-      dLine.textContent =
-        sub.expireTimestampSeconds > 0
-          ? `${dInfo.text} · ${t('expiry')} ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}`
-          : dInfo.text;
-      qBox.appendChild(dLine);
+      dLine.textContent = dInfo.text;
+      qMeta.appendChild(dLine);
+      if (sub.expireTimestampSeconds > 0) {
+        const expSpan = document.createElement('span');
+        expSpan.className = 'muted small-label';
+        expSpan.textContent = `${t('expiry')} ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}`;
+        qMeta.appendChild(expSpan);
+      }
+      qBox.appendChild(qMeta);
+
+      if (totalBytes > 0) {
+        const track = document.createElement('div');
+        track.className = 'sub-quota-bar-track';
+        const fill = document.createElement('div');
+        fill.className = `sub-quota-bar-fill ${barTone}`;
+        fill.style.width = `${Math.round(remRatio * 100)}%`;
+        track.appendChild(fill);
+        qBox.appendChild(track);
+      }
       card.appendChild(qBox);
     }
 
-    const stack = document.createElement('div');
-    stack.className = 'servers-stack';
-    if (list.length === 0) {
-      const noRes = document.createElement('div');
-      noRes.className = 'muted small-label';
-      noRes.textContent = t('noServersFilter');
-      stack.appendChild(noRes);
-    } else {
-      for (const srv of list) {
-        stack.appendChild(buildServerRowElement(srv, selectedId, sub.isStandalone));
+    if (!isCollapsed) {
+      const stack = document.createElement('div');
+      stack.className = 'servers-stack';
+      if (list.length === 0) {
+        const noRes = document.createElement('div');
+        noRes.className = 'muted small-label';
+        noRes.textContent = t('noServersFilter');
+        stack.appendChild(noRes);
+      } else {
+        for (const srv of list) {
+          stack.appendChild(buildServerRowElement(srv, selectedId, sub.isStandalone));
+        }
       }
+      card.appendChild(stack);
     }
-    card.appendChild(stack);
     container.appendChild(card);
   }
 }
@@ -1866,18 +1975,36 @@ window.sourcApi.onWindowMaximized((isMax) => {
   }
 });
 
-window.sourcApi.onTestAllProgress(({ active, done, total }) => {
+window.sourcApi.onTestAllProgress(({ active, done, total, subId = null }) => {
+  testingBatchState = { active: Boolean(active), subId: subId || null, done: done || 0, total: total || 0 };
   const btn = document.getElementById('testAllBtn');
   const lang = getLang();
-  if (!active) {
-    btn.textContent = t('testAll');
-  } else if (lang === 'en') {
-    btn.textContent = `Testing ${done} / ${total} (Cancel)`;
-  } else if (lang === 'ru') {
-    btn.textContent = `Тест ${done} / ${total} (Отмена)`;
+
+  if (!subId) {
+    if (!active) {
+      btn.textContent = t('testAll');
+    } else if (lang === 'en') {
+      btn.textContent = `Testing ${done} / ${total} (Cancel)`;
+    } else if (lang === 'ru') {
+      btn.textContent = `Тест ${done} / ${total} (Отмена)`;
+    } else {
+      btn.textContent = `تست ${toFa(done)} / ${toFa(total)} (لغو)`;
+    }
   } else {
-    btn.textContent = `تست ${toFa(done)} / ${toFa(total)} (لغو)`;
+    btn.textContent = t('testAll');
   }
+
+  // Update per-subscription Ping pills smoothly in-place
+  const pingSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><circle cx="12" cy="19.5" r="1"></circle></svg>';
+  document.querySelectorAll('.btn-ping-sub').forEach((el) => {
+    const isThis = Boolean(active) && subId && el.dataset.subId === subId;
+    el.classList.toggle('testing', isThis);
+    if (isThis) {
+      el.innerHTML = `<span class="mini-spin"></span><span>${toFa(done)}/${toFa(total)}</span>`;
+    } else {
+      el.innerHTML = `${pingSvg}<span>${t('pingSub')}</span>`;
+    }
+  });
 });
 
 window.sourcApi.onSpeedTestUpdate((res) => {

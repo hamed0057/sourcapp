@@ -352,6 +352,7 @@ private fun SourcVpnAppRoot(
                     onRefreshSubscription = { viewModel.refreshSubscription(it) },
                     onRefreshAll = { viewModel.refreshAllSubscriptions() },
                     onTestAll = { viewModel.testAllServers() },
+                    onTestSubscription = { viewModel.testSubscriptionServers(it) },
                     onTestSingle = { viewModel.testSingleServer(it) },
                     onToggleSortByPing = { viewModel.toggleSortByPing() },
                     onToggleOnlyFavorites = { viewModel.toggleOnlyFavorites() },

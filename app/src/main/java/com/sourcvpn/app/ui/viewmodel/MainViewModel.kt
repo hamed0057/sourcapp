@@ -54,6 +54,8 @@ data class MainUiState(
     val isImporting: Boolean = false,
     val isTestingAll: Boolean = false,
     val testingProgressText: String = "",
+    val testingSubId: String? = null,
+    val testingSubProgressText: String = "",
     val testingServerIds: Set<String> = emptySet(),
     val pendingStaticIpSwitchTarget: ServerConfig? = null
 ) {
@@ -78,6 +80,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isImporting = MutableStateFlow(false)
     private val _isTestingAll = MutableStateFlow(false)
     private val _testingProgressText = MutableStateFlow("")
+    private val _testingSubId = MutableStateFlow<String?>(null)
+    private val _testingSubProgressText = MutableStateFlow("")
     private val _testingServerIds = MutableStateFlow<Set<String>>(emptySet())
     private val _pendingStaticIpSwitchTarget = MutableStateFlow<ServerConfig?>(null)
 
@@ -109,6 +113,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isImporting,
         _isTestingAll,
         _testingProgressText,
+        _testingSubId,
+        _testingSubProgressText,
         _testingServerIds,
         _pendingStaticIpSwitchTarget
     ) { arr ->
@@ -122,8 +128,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isImporting = arr[5] as Boolean,
             isTestingAll = arr[6] as Boolean,
             testingProgressText = arr[7] as String,
-            testingServerIds = arr[8] as Set<String>,
-            pendingStaticIpSwitchTarget = arr[9] as ServerConfig?
+            testingSubId = arr[8] as String?,
+            testingSubProgressText = arr[9] as String,
+            testingServerIds = arr[10] as Set<String>,
+            pendingStaticIpSwitchTarget = arr[11] as ServerConfig?
         )
     }.stateIn(
         scope = viewModelScope,
@@ -341,6 +349,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _testingProgressText.value = ""
             return
         }
+        // Cancel any active per-subscription ping cleanly before testing all
+        if (_testingSubId.value != null) {
+            testAllJob?.cancel()
+            _testingSubId.value = null
+            _testingSubProgressText.value = ""
+        }
         val servers = repo.state.value.servers
         if (servers.isEmpty()) {
             emitMessage(tr("سروری برای تست وجود ندارد.", "No servers to test.", "Нет серверов для проверки."))
@@ -384,6 +398,87 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } finally {
                 _isTestingAll.value = false
                 _testingProgressText.value = ""
+            }
+        }
+    }
+
+    fun testSubscriptionServers(subscriptionId: String) {
+        if (_testingSubId.value == subscriptionId) {
+            testAllJob?.cancel()
+            _testingSubId.value = null
+            _testingSubProgressText.value = ""
+            return
+        }
+        // Cancel any previous batch ping (global or another subscription) cleanly
+        testAllJob?.cancel()
+        _isTestingAll.value = false
+        _testingProgressText.value = ""
+        _testingSubId.value = null
+        _testingSubProgressText.value = ""
+
+        val currentState = repo.state.value
+        val servers = currentState.servers.filter { it.subscriptionId == subscriptionId }
+        if (servers.isEmpty()) {
+            emitMessage(
+                tr(
+                    "سروری در این گروه برای تست وجود ندارد.",
+                    "No servers in this group to test.",
+                    "В этой группе нет серверов для проверки."
+                )
+            )
+            return
+        }
+        val subObj = currentState.subscriptions.firstOrNull { it.id == subscriptionId }
+        val lang = currentState.settings.language
+        val strings = com.sourcvpn.app.ui.i18n.AppStrings.forLanguage(lang)
+        val subDisplayName = if (subObj != null) {
+            strings.localizeSubscriptionName(subObj.name, subObj.isStandalone, subObj.isCustomName)
+        } else {
+            ""
+        }
+
+        testAllJob = viewModelScope.launch {
+            if (subObj != null && !subObj.isExpanded) {
+                repo.toggleSubscriptionExpanded(subscriptionId)
+            }
+            _testingSubId.value = subscriptionId
+            fun fmtNum(n: Int): String = if (lang == AppLanguage.FA) JalaliCalendar.toPersianDigits(n) else n.toString()
+            val total = servers.size
+            val doneCounter = AtomicInteger(0)
+            val pendingBatch = ConcurrentHashMap<String, Int>()
+            _testingSubProgressText.value = "${fmtNum(0)}/${fmtNum(total)}"
+            try {
+                val results = ServerTester.testAllServers(
+                    servers = servers,
+                    settings = repo.state.value.settings,
+                    concurrency = 5
+                ) { serverId, ping ->
+                    val completed = doneCounter.incrementAndGet()
+                    pendingBatch[serverId] = ping
+                    _testingSubProgressText.value = "${fmtNum(completed)}/${fmtNum(total)}"
+                    if (completed % 2 == 0 || completed == total) {
+                        val flush = HashMap(pendingBatch)
+                        flush.keys.forEach { pendingBatch.remove(it) }
+                        if (flush.isNotEmpty()) {
+                            viewModelScope.launch {
+                                repo.updateServerPingsBatch(flush)
+                            }
+                        }
+                    }
+                }
+                repo.updateServerPingsBatch(results)
+                val reachable = results.values.count { it > 0 }
+                val doneMsg = when (lang) {
+                    AppLanguage.EN -> "Ping complete ($subDisplayName): $reachable of $total servers responded."
+                    AppLanguage.RU -> "Пинг завершён ($subDisplayName): ответили $reachable из $total серверов."
+                    else -> "تست پینگ «$subDisplayName» پایان یافت: ${JalaliCalendar.toPersianDigits(reachable)} از ${JalaliCalendar.toPersianDigits(total)} سرور پاسخ دادند."
+                }
+                emitMessage(doneMsg)
+            } finally {
+                if (_testingSubId.value == subscriptionId) {
+                    _testingSubId.value = null
+                    _testingSubProgressText.value = ""
+                }
             }
         }
     }

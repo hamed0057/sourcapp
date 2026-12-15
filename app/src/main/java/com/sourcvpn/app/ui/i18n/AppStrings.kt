@@ -286,6 +286,20 @@ class AppStrings(
             AppLanguage.RU -> "Нажмите звёздочку (☆) рядом с любым сервером, чтобы закрепить его здесь."
         }
 
+    val pingGroupBtn: String
+        get() = when (language) {
+            AppLanguage.FA -> "پینگ"
+            AppLanguage.EN -> "Ping"
+            AppLanguage.RU -> "Пинг"
+        }
+
+    val activeSubBadge: String
+        get() = when (language) {
+            AppLanguage.FA -> "فعال"
+            AppLanguage.EN -> "Active"
+            AppLanguage.RU -> "Активно"
+        }
+
     val staticSwitchBody: String
         get() = when (language) {
             AppLanguage.FA -> "اشتراک فعلی شما در حالت «حفظ IP ثابت» است که ملاک آن ثابت ماندن کشور و شهر خروجی است. تغییر سرور می‌تواند کشور یا شهر شما را تغییر دهد. آیا ادامه می‌دهید؟"
