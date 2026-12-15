@@ -1,6 +1,6 @@
 {
   "name": "sourcvpn-windows",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "SourcVPN — کلاینت امن و پرسرعت Xray برای ویندوز (System Proxy + TUN)",
   "main": "src/main.js",
   "author": "SourcVPN",

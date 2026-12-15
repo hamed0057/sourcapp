@@ -948,35 +948,18 @@ function renderSubscriptions() {
             ? 'warn'
             : 'ok';
 
-      const qTop = document.createElement('div');
-      qTop.className = 'sub-quota-top';
       const vol = document.createElement('div');
       vol.className = 'sub-quota-vol';
       vol.textContent = formatRemainingVolume(sub.uploadBytes, sub.downloadBytes, sub.totalBytes);
-      qTop.appendChild(vol);
+      qBox.appendChild(vol);
 
-      if (totalBytes > 0) {
-        const pctSpan = document.createElement('span');
-        pctSpan.className = `sub-quota-pct ${barTone}`;
-        const pctVal = Math.round(remRatio * 100);
-        pctSpan.textContent = lang === 'fa' ? `${toFa(pctVal)}٪` : `${pctVal}%`;
-        qTop.appendChild(pctSpan);
-      }
-      qBox.appendChild(qTop);
-
-      const qMeta = document.createElement('div');
-      qMeta.className = 'sub-quota-meta';
-      const dLine = document.createElement('span');
+      const dLine = document.createElement('div');
       dLine.className = `days-text${dInfo.expired ? ' expired' : ''}`;
-      dLine.textContent = dInfo.text;
-      qMeta.appendChild(dLine);
-      if (sub.expireTimestampSeconds > 0) {
-        const expSpan = document.createElement('span');
-        expSpan.className = 'muted small-label';
-        expSpan.textContent = `${t('expiry')} ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}`;
-        qMeta.appendChild(expSpan);
-      }
-      qBox.appendChild(qMeta);
+      dLine.textContent =
+        sub.expireTimestampSeconds > 0
+          ? `${dInfo.text} · ${t('expiry')} ${formatShamsiDate(sub.expireTimestampSeconds * 1000)}`
+          : dInfo.text;
+      qBox.appendChild(dLine);
 
       if (totalBytes > 0) {
         const track = document.createElement('div');

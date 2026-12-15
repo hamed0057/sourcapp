@@ -909,7 +909,7 @@ private fun SubscriptionCard(
                         } else {
                             strings.serversUpdatedFmt(totalServerCount, lastUpdated)
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1070,61 +1070,23 @@ private fun SubscriptionCard(
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = volumeSentence,
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (subscription.totalBytes > 0L) {
-                                val pct = (subscription.remainingProgress * 100f).toInt().coerceIn(0, 100)
-                                val pctText = if (lang == com.sourcvpn.app.data.model.AppLanguage.FA) {
-                                    "${JalaliCalendar.toPersianDigits(pct)}٪"
-                                } else {
-                                    "$pct%"
+                        Text(
+                            text = volumeSentence,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = buildString {
+                                append(remainingDays)
+                                if (subscription.expireTimestampSeconds > 0L) {
+                                    append(" · ${strings.expiryPrefix} ")
+                                    append(expiryDateStr)
                                 }
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(7.dp),
-                                    color = progressColor.copy(alpha = 0.16f)
-                                ) {
-                                    Text(
-                                        text = pctText,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
-                                        color = progressColor,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = remainingDays,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = if (isExpired) CoralError else SkyCyan
-                            )
-                            if (subscription.expireTimestampSeconds > 0L) {
-                                Text(
-                                    text = "${strings.expiryPrefix} $expiryDateStr",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                            color = if (isExpired) CoralError else SkyCyan
+                        )
 
                         if (subscription.totalBytes > 0L) {
                             Spacer(Modifier.height(8.dp))
